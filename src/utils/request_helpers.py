@@ -48,6 +48,12 @@ def extract_api_key(request: Request) -> Optional[str]:
     return None
 
 
+def extract_bearer_token(request: Request) -> Optional[str]:
+    """Token from `Authorization: Bearer <token>` (LibreChat's JWT mode)."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    return (token.strip() or None) if scheme.lower() == "bearer" else None
+
+
 def get_client_ip(request: Request) -> str:
     """Peer address of the connection.
 
