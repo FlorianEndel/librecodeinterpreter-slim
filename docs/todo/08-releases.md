@@ -6,11 +6,11 @@
 **Blocked by:** 07, Q10 (amd64 only)
 
 ## Checklist
-- [x] `scripts/next_version.py` (short, stdlib only) + unit test (3.1) (9a581f2)
-- [x] `release.yml`: push, weekly cron, dispatch; `concurrency: release` (3.2) (2fa6ff9)
-- [x] Push flow: version → tests → build → sandbox check → Trivy → GHCR tags with SBOM and provenance → GitHub Release (3.3) (2fa6ff9)
-- [x] Weekly flow: `--pull --no-cache`, package-list diff (Trivy, attached as `packages.txt`), patch only if changed (3.4) (2fa6ff9)
-- [x] Permissions: default read, release job write (3.5) (2fa6ff9)
+- [x] `scripts/next_version.py` (short, stdlib only) + unit test (3.1) (152483a)
+- [x] `release.yml`: push, weekly cron, dispatch; `concurrency: release` (3.2) (e8b33bf)
+- [x] Push flow: version → tests → build → sandbox check → Trivy → GHCR tags with SBOM and provenance → GitHub Release (3.3) (e8b33bf)
+- [x] Weekly flow: `--pull --no-cache`, package-list diff (Trivy, attached as `packages.txt`), patch only if changed (3.4) (e8b33bf)
+- [x] Permissions: default read, release job write (3.5) (e8b33bf)
 - [ ] First release `1.0.0` (automatic: no tag yet → 1.0.0 on the first push to main); verify one manual weekly run (3.7)
 
 ## Done when
