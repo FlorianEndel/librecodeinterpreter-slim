@@ -264,7 +264,7 @@ A private repo on a free account runs this at no cost. It gives up branch protec
 | Code scanning (Security tab) | Public repos only on Free | Trivy report in the job summary and as an artifact | [Private repo enablement](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement) |
 | Artifact attestations | Public repos only on Free | buildx SBOM and provenance stored with the image | [Security features](https://docs.github.com/en/code-security/getting-started/github-security-features) |
 | GHCR | Container storage and bandwidth "currently free", with at least a month's notice before any change | Pulls need a token while the image is private | [Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages) |
-| Renovate (Mend-hosted app) | Free for private repos | Install on selected repos | [Renovate app](https://github.com/apps/renovate) |
+| Renovate (self-hosted GitHub Action, decided 2026-12-07 instead of the Mend app) | Actions minutes only | `RENOVATE_TOKEN` secret | [renovatebot/github-action](https://github.com/renovatebot/github-action) |
 | Scheduled workflows | The documented 60-day auto-disable applies to public repos | Nothing needed while private | [Disable and enable workflows](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows) |
 
 ### Build budget

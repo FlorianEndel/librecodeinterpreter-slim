@@ -24,6 +24,6 @@ Open questions from the implementation plan (section 5), decided on 7 Dec 2026 s
 
 Things this project's automation can't do from here:
 
-- [ ] Install the [Renovate app](https://github.com/apps/renovate) on this repo only, then merge its onboarding PR.
+- [ ] Create a fine-grained PAT for this repo (Contents, Pull requests, Issues, Workflows: read/write) and store it as the Actions secret `RENOVATE_TOKEN`; Renovate then runs from `.github/workflows/renovate.yml` (no Mend app).
 - [ ] Repo settings → General: allow merge commits only (keeps the granular commits and the hashes in the todo files), enable "Automatically delete head branches".
 - [ ] Measure idle RAM of today's stack on the homelab (`docker stats --no-stream`, api + redis + garage, after 10 min idle) and add it to `docs/baseline.md`.

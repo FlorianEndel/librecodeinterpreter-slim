@@ -11,7 +11,7 @@
 - [x] Push flow: version → tests → build → sandbox check → Trivy → GHCR tags with SBOM and provenance → GitHub Release (3.3) (e8b33bf)
 - [x] Weekly flow: `--pull --no-cache`, package-list diff (Trivy, attached as `packages.txt`), patch only if changed (3.4) (e8b33bf)
 - [x] Permissions: default read, release job write (3.5) (e8b33bf)
-- [ ] First release `1.0.0` (automatic: no tag yet → 1.0.0 on the first push to main); verify one manual weekly run (3.7)
+- [x] First release [`1.0.0`](https://github.com/FlorianEndel/librecodeinterpreter-slim/releases/tag/1.0.0) published automatically on merge; a manual weekly run with an unchanged image published nothing (3.7)
 
 ## Done when
 - A push produces a release; a weekly run with base changes produces a patch, without changes nothing.
