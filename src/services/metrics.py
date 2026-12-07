@@ -420,7 +420,7 @@ class MetricsService:
                 COUNT(DISTINCT api_key_hash) as active_api_keys
             FROM executions
             WHERE created_at >= ? AND created_at <= ? {api_key_filter}
-            """,
+            """,  # nosec B608 - constant filter, values bound
             params,
         )
         row = await cursor.fetchone()
@@ -475,7 +475,7 @@ class MetricsService:
             WHERE created_at >= ? AND created_at <= ? {api_key_filter}
             GROUP BY language
             ORDER BY count DESC
-            """,
+            """,  # nosec B608 - constant filter, values bound
             params,
         )
         by_language = {row["language"]: row["count"] async for row in cursor}
@@ -491,7 +491,7 @@ class MetricsService:
             WHERE created_at >= ? AND created_at <= ?
             GROUP BY language, api_key_hash
             ORDER BY language, count DESC
-            """,
+            """,  # nosec B608 - constant filter, values bound
             params,
         )
 
@@ -557,7 +557,7 @@ class MetricsService:
             WHERE created_at >= ? AND created_at <= ? {api_key_filter}
             GROUP BY period
             ORDER BY period
-            """,
+            """,  # nosec B608 - constant filter, values bound
             params,
         )
 
@@ -609,7 +609,7 @@ class MetricsService:
             FROM executions
             WHERE created_at >= ? AND created_at <= ? {api_key_filter}
             GROUP BY day_of_week, hour
-            """,
+            """,  # nosec B608 - constant filter, values bound
             params,
         )
 

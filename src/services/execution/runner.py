@@ -729,7 +729,7 @@ class CodeExecutionRunner:
                         break
                     try:
                         os.chown(ancestor, uid, uid)
-                        os.chmod(ancestor, 0o755)
+                        os.chmod(ancestor, 0o755)  # nosec B103 - dir inside the sandbox
                     except (PermissionError, FileNotFoundError):
                         pass
 
