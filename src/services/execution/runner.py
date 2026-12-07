@@ -437,7 +437,11 @@ class CodeExecutionRunner:
             SandboxREPLProcess if successful, None if failed
         """
         try:
-            from ..sandbox.nsjail import NsjailConfig
+            from ..sandbox.nsjail import (
+                SANDBOX_PYTHON,
+                NsjailConfig,
+                build_mount_wrapper,
+            )
 
             nsjail_config = NsjailConfig()
 
@@ -445,27 +449,14 @@ class CodeExecutionRunner:
             env = self.sandbox_manager.executor._build_sanitized_env("py")
             nsjail_args = nsjail_config.build_args(
                 sandbox_dir=str(sandbox_info.data_dir),
-                command=["/usr/bin/python3", "/opt/repl_server.py"],
+                command=[SANDBOX_PYTHON, "/opt/repl_server.py"],
                 language="py",
                 repl_mode=True,
                 env=env,
             )
 
-            # Wrap nsjail in unshare+mount for security isolation
-            nsjail_cmd = " ".join(
-                shlex.quote(str(a)) for a in [settings.nsjail_binary] + nsjail_args
-            )
-            wrapper_cmd = (
-                f"mount --bind {shlex.quote(str(sandbox_info.data_dir))} /mnt/data && "
-                f"mount -t tmpfs -o size=1k tmpfs /var/lib/code-interpreter/sandboxes && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/data && "
-                f"mount -t tmpfs -o size=1k tmpfs /var/log && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/ssl && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/dashboard && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/src && "
-                # BUG-003: Bind /dev/null over mountinfo to hide mount details
-                f"mount --bind /dev/null /proc/self/mountinfo && "
-                f"{nsjail_cmd}"
+            wrapper_cmd = build_mount_wrapper(
+                str(sandbox_info.data_dir), nsjail_args, mask_proc=True
             )
 
             # Start the nsjail subprocess with REPL via unshare wrapper
