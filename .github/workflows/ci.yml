@@ -90,6 +90,7 @@ jobs:
       - name: Trivy report
         if: always()
         run: |
+          cat trivy.txt 2>/dev/null || true
           { echo '### Trivy (fixable CRITICAL/HIGH)'; echo '```'; cat trivy.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sandbox check (nsjail, no network, packages)
