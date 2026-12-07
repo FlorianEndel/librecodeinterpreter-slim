@@ -341,7 +341,9 @@ class TestFileExecutionIntegration:
                 ),
                 "lang": "py",
                 "session_id": session_id,
-                "files": [{"id": file_id, "storage_session_id": session_id, "name": filename}],
+                "files": [
+                    {"id": file_id, "storage_session_id": session_id, "name": filename}
+                ],
             },
         )
 
@@ -377,7 +379,9 @@ class TestFileExecutionIntegration:
                 "code": f"print(open('{filename}').read())",
                 "lang": "py",
                 "session_id": session_id,
-                "files": [{"id": file_id, "storage_session_id": session_id, "name": filename}],
+                "files": [
+                    {"id": file_id, "storage_session_id": session_id, "name": filename}
+                ],
             },
         )
 
@@ -424,7 +428,9 @@ class TestFileExecutionIntegration:
                 ),
                 "lang": "py",
                 "session_id": session_id,
-                "files": [{"id": file_id, "storage_session_id": session_id, "name": filename}],
+                "files": [
+                    {"id": file_id, "storage_session_id": session_id, "name": filename}
+                ],
             },
         )
 

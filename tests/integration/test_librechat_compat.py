@@ -2059,9 +2059,7 @@ class TestLibreChatUploadBatch:
 
     def test_kind_agent_marks_files_as_agent(self, client, auth_headers, setup_mocks):
         """kind=agent also bypasses extension whitelist."""
-        files = [
-            ("file", ("config.toml", io.BytesIO(b"[tool]"), "application/toml"))
-        ]
+        files = [("file", ("config.toml", io.BytesIO(b"[tool]"), "application/toml"))]
         data = {"kind": "agent", "id": "agent_xyz"}
         response = client.post(
             "/upload/batch", files=files, data=data, headers=auth_headers
