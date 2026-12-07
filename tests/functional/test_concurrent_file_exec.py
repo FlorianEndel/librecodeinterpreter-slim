@@ -20,10 +20,9 @@ LARGE_CSV_DATA = LARGE_CSV_ROW * (
     LARGE_FILE_SIZE_MB * 1024 * 1024 // len(LARGE_CSV_ROW)
 )
 
-# Threshold: concurrent pings must complete within this time (seconds).
-# Without the fix, pings take 8-11s due to event loop blocking.
-# Allow up to 8s to account for pool cold starts after container restart.
-PING_MAX_LATENCY = 8.0
+# Threshold for /health while large-file execs run (seconds). A blocked event
+# loop delays it by several seconds; a free one answers in milliseconds.
+PING_MAX_LATENCY = 2.0
 
 
 class TestConcurrentFileExecution:
@@ -85,17 +84,14 @@ class TestConcurrentFileExecution:
             return ("file_exec", idx, resp.status_code, elapsed)
 
         async def simple_ping(idx: int) -> tuple:
-            """Simple exec with no file — should not be blocked."""
+            """Request that needs no sandbox — only a blocked event loop delays it.
+
+            (An exec ping would also measure cold sandbox starts, which depend
+            on SANDBOX_POOL_PY and the host's CPUs, not on blocking I/O.)
+            """
+            await asyncio.sleep(0.5 * idx)  # sample while the file execs run
             start = time.perf_counter()
-            resp = await async_client.post(
-                "/exec",
-                headers=auth_headers,
-                json={
-                    "code": f"print('ping-{idx}')",
-                    "lang": "py",
-                },
-                timeout=60.0,
-            )
+            resp = await async_client.get("/health", timeout=60.0)
             elapsed = time.perf_counter() - start
             return ("ping", idx, resp.status_code, elapsed)
 
