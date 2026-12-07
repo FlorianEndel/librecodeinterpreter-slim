@@ -3,7 +3,7 @@
 This service manages the storage and retrieval of Python execution state
 in Redis, enabling stateful sessions across container executions.
 
-State is stored as base64-encoded cloudpickle data (with lz4 compression),
+State is stored as base64-encoded cloudpickle data (with zstd compression),
 serialized inside the container. The host never unpickles the data - it just
 stores and retrieves the base64 string.
 
@@ -62,7 +62,7 @@ class StateService:
         """Compute SHA256 hash of raw binary state.
 
         Args:
-            raw_bytes: Raw lz4-compressed state bytes
+            raw_bytes: Raw zstd-compressed state bytes
 
         Returns:
             SHA256 hash as hex string
