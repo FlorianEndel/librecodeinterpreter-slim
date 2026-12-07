@@ -286,8 +286,8 @@ class TestManagerUtility:
                 manager._initialization_error = None
 
                 # All sandbox languages share the same non-root UID by default
-                assert manager.get_user_id_for_language("py") == 1001
-                assert manager.get_user_id_for_language("bash") == 1001
+                assert manager.get_user_id_for_language("py") == 60001
+                assert manager.get_user_id_for_language("bash") == 60001
 
     def test_close_is_noop(self):
         """Test close method is a no-op."""

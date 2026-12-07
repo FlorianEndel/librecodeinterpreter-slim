@@ -8,7 +8,7 @@ run_sandbox() {
   docker run --rm --cap-add SYS_ADMIN --security-opt apparmor=unconfined "$image" \
     nsjail --mode o --really_quiet --time_limit 30 --chroot / \
       --disable_clone_newuser --disable_clone_newns --iface_no_lo --disable_proc \
-      --user 1001 --group 1001 --cwd /tmp \
+      --user 60001 --group 60001 --cwd /tmp \
       --env PATH=/opt/sandbox-venv/bin:/usr/local/bin:/usr/bin:/bin --env HOME=/tmp \
       -- "$@"
 }

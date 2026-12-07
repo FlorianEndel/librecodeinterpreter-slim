@@ -76,7 +76,7 @@ def mock_sandbox_manager():
     manager.copy_content_to_sandbox.return_value = True
     manager.get_file_content_from_sandbox.return_value = b"test content"
     manager.execute_command.return_value = (0, "output", "")
-    manager.get_user_id_for_language.return_value = 1001
+    manager.get_user_id_for_language.return_value = 60001
     manager.close.return_value = None
 
     return manager
