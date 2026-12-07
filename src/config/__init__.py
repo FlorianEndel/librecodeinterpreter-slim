@@ -20,7 +20,7 @@ Usage:
 
 import secrets
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import structlog
 from pydantic import Field, validator
@@ -101,36 +101,10 @@ class Settings(BaseSettings):
         ),
     )
 
-    # Sandbox egress (skill installs)
-    enable_sandbox_network: bool = Field(
-        default=False,
-        description=(
-            "Allow sandboxes to reach the internet via an inline allowlist proxy. "
-            "Required for skills that pip/npm/go/cargo install dependencies at "
-            "runtime. Outbound traffic is restricted to package registries; "
-            "everything else is refused."
-        ),
-    )
-    sandbox_egress_port: int = Field(
-        default=18443,
-        ge=1024,
-        le=65535,
-        description="Port the inline egress proxy binds to on 127.0.0.1.",
-    )
-    sandbox_egress_allowlist: Optional[str] = Field(
-        default=None,
-        description=(
-            "Comma-separated list of additional hostnames the egress proxy "
-            "permits. Defaults already cover PyPI, npm, Go modules, and crates.io."
-        ),
-    )
-    skill_deps_path: str = Field(
-        default="/opt/skill-deps",
-        description=(
-            "Host-side directory (mounted into every sandbox) that holds "
-            "user-installed skill dependencies. pip/npm/go/cargo are configured "
-            "to install here so the cache compounds across executions."
-        ),
+    # Sandboxes never get network access in this fork. Setting
+    # ENABLE_SANDBOX_NETWORK=true fails validation at startup.
+    enable_sandbox_network: Literal[False] = Field(
+        default=False, description="Always false: sandboxes have no network."
     )
 
     # Redis Configuration
@@ -205,7 +179,7 @@ class Settings(BaseSettings):
 
     # Python REPL pool size (only Python supports REPL pre-warming)
     sandbox_pool_py: int = Field(
-        default=2, ge=0, le=50, description="Python REPL pool size"
+        default=1, ge=0, le=50, description="Python REPL pool size"
     )
 
     # Pool Optimization Configuration
