@@ -27,8 +27,13 @@ class LanguageConfig:
     environment: Dict[str, str] = field(default_factory=dict)
 
 
-def _get_sandbox_user_id(default: int = 1001) -> int:
-    """Read the shared sandbox UID override from the environment."""
+def _get_sandbox_user_id(default: int = 60001) -> int:
+    """Read the shared sandbox UID override from the environment.
+
+    The default is high on purpose: nsjail's rlimit_nproc counts every
+    process of this UID on the whole host, so it must not belong to a
+    host user (1001 often does).
+    """
     raw_value = os.getenv("SANDBOX_UID")
     if raw_value in (None, ""):
         return default

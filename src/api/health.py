@@ -6,7 +6,7 @@ import structlog
 
 from ..services.health import health_service, HealthStatus
 from ..dependencies.auth import verify_api_key
-from ..config import settings
+from ..config import SERVICE_NAME, settings
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
@@ -14,12 +14,18 @@ router = APIRouter()
 
 @router.get("/health", summary="Basic health check")
 async def basic_health_check():
-    """Basic health check endpoint that doesn't require authentication."""
-    return {
-        "status": "healthy",
-        "version": "1.2.0",
-        "service": "code-interpreter-api",
-    }
+    """Unauthenticated liveness check for Docker's HEALTHCHECK.
+
+    503 when sandboxes keep failing to start, so a broken sandbox
+    (e.g. SANDBOX_UID out of processes) shows as an unhealthy container.
+    """
+    body = {"status": "healthy", "version": settings.app_version}
+    body["service"] = SERVICE_NAME
+    if health_service.sandboxes_failing():
+        body["status"] = "unhealthy"
+        body["error"] = "Sandboxes fail to start; see the logs"
+        return JSONResponse(status_code=503, content=body)
+    return body
 
 
 @router.get("/health/detailed", summary="Detailed health check")

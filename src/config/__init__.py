@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # BACKWARD COMPATIBILITY - All original flat fields preserved
     # ========================================================================
 
+    # Image version, set at build time (Dockerfile ARG VERSION)
+    app_version: str = Field(default="dev")
+
     # API Configuration
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000, ge=1, le=65535)
@@ -406,10 +409,13 @@ class Settings(BaseSettings):
 # Global settings instance
 settings = Settings()
 
+SERVICE_NAME = "librecodeinterpreter-slim"
+
 # Export everything needed for backward compatibility
 __all__ = [
     "Settings",
     "settings",
+    "SERVICE_NAME",
     # Grouped configs
     "APIConfig",
     "SecurityConfig",

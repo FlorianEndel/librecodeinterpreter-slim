@@ -11,7 +11,7 @@ from typing import Any, Dict
 import structlog
 
 # Local application imports
-from ..config import settings
+from ..config import SERVICE_NAME, settings
 
 
 def setup_logging() -> None:
@@ -111,8 +111,8 @@ def configure_third_party_loggers() -> None:
 
 def add_service_context(logger, method_name, event_dict):
     """Add service context information to log entries."""
-    event_dict["service"] = "code-interpreter-api"
-    event_dict["version"] = "1.2.0"
+    event_dict["service"] = SERVICE_NAME
+    event_dict["version"] = settings.app_version
     return event_dict
 
 

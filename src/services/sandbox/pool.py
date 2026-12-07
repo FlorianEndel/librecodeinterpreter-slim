@@ -34,6 +34,8 @@ from .repl_executor import SandboxREPLExecutor, SandboxREPLProcess
 
 logger = structlog.get_logger(__name__)
 
+WARMUP_FAILURE_LIMIT = 3  # failed warm-up rounds before /health says unhealthy
+
 
 @dataclass
 class PooledSandbox:
@@ -98,6 +100,10 @@ class SandboxPool:
 
         # Event for exhaustion-triggered replenishment
         self._replenish_event = asyncio.Event()
+
+        # Warm-up outcome, for health checks
+        self.warmed_up = False  # at least one sandbox started
+        self.warmup_failures = 0  # consecutive rounds that started none
 
     async def start(self) -> None:
         """Start the sandbox pool and warmup background task."""
@@ -298,6 +304,11 @@ class SandboxPool:
             SandboxREPLProcess if one exists, None otherwise
         """
         return self._repl_processes.get(sandbox_info.sandbox_id)
+
+    @property
+    def failing(self) -> bool:
+        """Sandboxes keep failing to start (e.g. the UID hits its process limit)."""
+        return self.warmup_failures >= WARMUP_FAILURE_LIMIT
 
     def get_stats(self, language: str = None) -> Dict[str, PoolStats]:
         """Get pool statistics."""
@@ -522,6 +533,16 @@ class SandboxPool:
                         language=language,
                         error=str(result),
                     )
+
+        if created:
+            self.warmed_up, self.warmup_failures = True, 0
+        else:
+            self.warmup_failures += 1
+            logger.warning(
+                "No sandbox could be started",
+                language=language,
+                consecutive_failures=self.warmup_failures,
+            )
 
         if created > 0:
             await event_bus.publish(

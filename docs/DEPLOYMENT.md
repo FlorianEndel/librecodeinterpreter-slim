@@ -15,13 +15,14 @@ What the compose file sets and why:
 - `cap_add: [SYS_ADMIN]` and `apparmor:unconfined`: nsjail needs them to create namespaces and mounts. No `NET_ADMIN`: sandboxes have no network at all.
 - `no-new-privileges`, `read_only`, `mem_limit`, `pids_limit`: limit what a compromised process could do.
 - `/data` volume: files. `/var/lib/code-interpreter/sandboxes` volume: per-session scratch.
+- Sandboxed code runs as UID 60001. nsjail limits processes per UID across the whole host, so on a shared host make sure no other container or user runs as that UID (`ps -eo uid | grep -c 60001`); otherwise set another `SANDBOX_UID`. If sandboxes can't start, `/health` returns 503 after a few tries.
 - Port bound to `127.0.0.1`. When LibreChat runs on the same Docker network, remove `ports` entirely.
 
 ## LibreChat
 
 Put both on one internal network (`docker network create --internal librechat-code`).
 
-LibreChat 0.8.8 and later authenticate code runs only with a JWT they sign themselves. Create a key pair once:
+LibreChat 0.8.8 and later authenticate code runs only with a JWT they sign themselves, so JWT mode is required for them: with only `LIBRECHAT_CODE_API_KEY` every code run fails with "Code execution is not authorized". Create a key pair once:
 
 ```bash
 openssl genpkey -algorithm ed25519 -out codeapi.pem                 # private, LibreChat only

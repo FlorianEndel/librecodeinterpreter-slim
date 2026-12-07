@@ -59,11 +59,12 @@ COPY --from=nsjail-build /src/nsjail/nsjail /usr/local/bin/nsjail
 COPY --from=venv /opt/venv /opt/venv
 COPY --from=venv /opt/sandbox-venv /opt/sandbox-venv
 
-# Sandbox layout and users (sandbox code runs as SANDBOX_UID, default 1001).
+# Sandbox layout and users (sandbox code runs as SANDBOX_UID, default 60001:
+# a UID no host user has, since nsjail's process limit counts it host-wide).
 RUN mkdir -p /var/lib/code-interpreter/sandboxes /var/lib/code-interpreter/empty_proc \
         /mnt/data /data /run/lock \
-    && groupadd -g 1001 codeuser \
-    && useradd -u 1001 -g codeuser -M -s /usr/sbin/nologin codeuser \
+    && groupadd -g 60001 codeuser \
+    && useradd -u 60001 -g codeuser -M -s /usr/sbin/nologin codeuser \
     && chown codeuser:codeuser /mnt/data \
     && chmod 0700 /data
 
@@ -75,6 +76,7 @@ COPY src/ /app/src/
 RUN find / -xdev \( -perm -4000 -o -perm -2000 \) -type f -exec chmod u-s,g-s {} + 2>/dev/null || true
 
 ENV PATH="/opt/venv/bin:${PATH}" \
+    APP_VERSION=${VERSION} \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
