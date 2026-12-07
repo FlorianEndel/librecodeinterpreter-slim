@@ -6,11 +6,11 @@
 **Blocked by:** 02
 
 ## Checklist
-- [ ] Remove other-language cases from snapshots and tests; delete `test_egress_proxy.py` (1.18)
-- [ ] New `tests/functional/test_isolation.py`: no network, `/data` not visible (1.19)
-- [ ] `ci.yml`: lint/mypy/Bandit, unit + integration, build, Trivy, smoke on `--internal` net, size gate (1.20)
-- [ ] Trivy as pinned, verified binary; report to job summary + artifact (1.21)
-- [ ] Smoke test still uses the 3-service compose for now (1.22)
+- [x] Remove other-language cases from snapshots and tests; delete `test_egress_proxy.py` (1.18) (bb737f7, cca901b)
+- [x] New `tests/functional/test_isolation.py`: no network, `/data` not visible (1.19) (128d979)
+- [x] `ci.yml`: lint/mypy/Bandit, unit + integration, build, Trivy, sandbox smoke, size gate (1.20) (16618dd, 73f613e)
+- [x] Trivy pinned by action SHA (v0.36.0, after GHSA-69fq-xp46-6x23); report in log and job summary (1.21) (16618dd, 1402ec1)
+- [x] Smoke test: superseded by the functional suite against the one-service compose (1.22) (9375bad)
 
 ## Done when
 - CI green: tests pass, 0 fixable CRITICAL/HIGH, image ≤ 500 MB.
