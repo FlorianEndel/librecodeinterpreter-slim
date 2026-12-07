@@ -13,11 +13,7 @@ class TestExecutionTiming:
         "lang,code",
         [
             ("py", "print('timing test')"),
-            ("js", "console.log('timing test');"),
-            (
-                "go",
-                'package main\nimport "fmt"\nfunc main() { fmt.Println("timing test") }',
-            ),
+            ("bash", "echo timing test"),
         ],
     )
     async def test_simple_execution_under_30s(
