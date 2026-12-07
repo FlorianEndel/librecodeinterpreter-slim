@@ -95,3 +95,28 @@ jobs:
 
       - name: Sandbox check (nsjail, no network, packages)
         run: tests/smoke/sandbox_check.sh "$IMAGE"
+
+      - name: Start the compose stack
+        run: |
+          printf 'API_KEY=%s\n' "$(openssl rand -hex 32)" > .env
+          docker compose up -d --wait --wait-timeout 120
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Functional tests against the container (incl. isolation and restart)
+        run: |
+          pip install -r requirements-dev.txt
+          set -a; . ./.env; set +a
+          API_BASE=http://127.0.0.1:8000 RESTART_CMD="docker compose restart" \
+            pytest -q tests/functional
+      - name: LibreChat client check (@librechat/agents execute_code)
+        working-directory: tests/librechat
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          set -a; . ../../.env; set +a
+          API_BASE=http://127.0.0.1:8000 node exec.mjs
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color | tail -300
