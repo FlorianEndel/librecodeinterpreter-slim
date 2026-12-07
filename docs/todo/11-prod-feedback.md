@@ -6,11 +6,11 @@
 **Blocked by:** none
 
 ## Checklist
-- [ ] Sandbox UID default `60001` instead of `1001`: nsjail's `--rlimit_nproc` counts all processes of that UID on the host, and 1001 is a common host user (homelab: 429 threads, every run failed with "Cannot fork")
-- [ ] `/health` returns 503 when the warm-up keeps failing to start a sandbox, so Docker marks the container unhealthy
-- [ ] No "sandbox_pool health check failed" / "degraded" warning while the pool is still warming up
-- [ ] Logs, `/health` and OpenAPI report the image version (`APP_VERSION`, set at build) and the name `librecodeinterpreter-slim`
-- [ ] Docs: JWT mode is required for LibreChat ≥ 0.8.8; sandbox UID note in DEPLOYMENT and SECURITY
+- [x] Sandbox UID default `60001` instead of `1001`: nsjail's `--rlimit_nproc` counts all processes of that UID on the host, and 1001 is a common host user (homelab: 429 threads, every run failed with "Cannot fork") (26abe7f)
+- [x] `/health` returns 503 when the warm-up keeps failing to start a sandbox, so Docker marks the container unhealthy (1f00cc7)
+- [x] No "sandbox_pool health check failed" / "degraded" warning while the pool is still warming up (1f00cc7)
+- [x] Logs, `/health` and OpenAPI report the image version (`APP_VERSION`, set at build) and the name `librecodeinterpreter-slim` (9041ec8, 1f00cc7)
+- [x] Docs: JWT mode is required for LibreChat ≥ 0.8.8; sandbox UID note in DEPLOYMENT and SECURITY (d5dcf97)
 
 ## Done when
 - CI is green; a release is published; the homelab runs it without `SANDBOX_UID` set.
