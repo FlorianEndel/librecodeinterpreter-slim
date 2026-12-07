@@ -119,7 +119,7 @@ def file_service(mock_s3_client, mock_redis):
     """Create FileService instance with mocked dependencies."""
     with patch(
         "src.config.s3.S3Config.make_client", return_value=mock_s3_client
-    ), patch("src.services.file.redis.from_url", return_value=mock_redis):
+    ), patch("src.services.file.redis_pool.get_client", return_value=mock_redis):
         service = FileService()
         yield service
 
@@ -128,10 +128,6 @@ def file_service(mock_s3_client, mock_redis):
 def mock_settings():
     """Mock settings for testing."""
     with patch("src.config.settings") as mock_settings:
-        mock_settings.redis_host = "localhost"
-        mock_settings.redis_port = 6379
-        mock_settings.redis_password = None
-        mock_settings.redis_db = 0
         mock_settings.redis_url = None
         mock_settings.session_ttl_hours = 24
         mock_settings.session_cleanup_interval_minutes = 60
