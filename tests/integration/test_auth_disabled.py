@@ -26,7 +26,6 @@ def mock_services():
         get_execution_service,
         get_file_service,
         get_state_service,
-        get_state_archival_service,
     )
 
     mocks = {
@@ -34,7 +33,6 @@ def mock_services():
         get_execution_service: AsyncMock(),
         get_file_service: AsyncMock(),
         get_state_service: AsyncMock(),
-        get_state_archival_service: AsyncMock(),
     }
     for dep, mock in mocks.items():
         app.dependency_overrides[dep] = lambda m=mock: m

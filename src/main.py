@@ -60,18 +60,11 @@ async def _startup_cleanup_tasks() -> None:
 
     try:
         from .services.cleanup import cleanup_scheduler
-        from .dependencies.services import (
-            get_execution_service,
-            get_file_service,
-            get_state_archival_service,
-        )
+        from .dependencies.services import get_execution_service, get_file_service
 
         cleanup_scheduler.set_services(
             execution_service=get_execution_service(),
             file_service=get_file_service(),
-            state_archival_service=(
-                get_state_archival_service() if settings.state_archive_enabled else None
-            ),
         )
         cleanup_scheduler.start()
         logger.info("Cleanup scheduler started")

@@ -43,7 +43,6 @@ from .interfaces import (
 )
 from .execution.output import OutputProcessor
 from .state import StateService
-from .state_archival import StateArchivalService
 
 logger = structlog.get_logger(__name__)
 
@@ -99,13 +98,11 @@ class ExecutionOrchestrator:
         file_service: FileServiceInterface,
         execution_service: ExecutionServiceInterface,
         state_service: Optional[StateService] = None,
-        state_archival_service: Optional[StateArchivalService] = None,
     ):
         self.session_service = session_service
         self.file_service = file_service
         self.execution_service = execution_service
         self.state_service = state_service or StateService()
-        self.state_archival_service = state_archival_service
 
     async def execute(
         self,
@@ -500,49 +497,13 @@ class ExecutionOrchestrator:
         return mounted
 
     async def _load_state(self, ctx: ExecutionContext) -> None:
-        """Load previous state from Redis (or S3 fallback) for Python sessions.
-
-        Priority order:
-        1. Redis hot storage (within 2-hour TTL)
-        2. S3 cold storage (archived state)
-        """
-        if not settings.state_persistence_enabled:
+        """Load the previous Python state of this session from the state store."""
+        if not settings.state_persistence_enabled or ctx.request.lang != "py":
             return
-
-        if ctx.request.lang != "py":
-            return
-
-        # Skip if state was already loaded by another mechanism
         if ctx.initial_state:
-            logger.debug(
-                "State already loaded",
-                session_id=ctx.session_id[:12],
-            )
             return
-
         try:
-            # Try Redis (hot storage)
             ctx.initial_state = await self.state_service.get_state(ctx.session_id)
-            if ctx.initial_state:
-                logger.debug(
-                    "Loaded state from Redis",
-                    session_id=ctx.session_id[:12],
-                    state_size=len(ctx.initial_state),
-                )
-                return
-
-            # Try S3 fallback (cold storage)
-            if self.state_archival_service and settings.state_archive_enabled:
-                ctx.initial_state = await self.state_archival_service.restore_state(
-                    ctx.session_id
-                )
-                if ctx.initial_state:
-                    logger.debug(
-                        "Restored state from S3",
-                        session_id=ctx.session_id[:12],
-                        state_size=len(ctx.initial_state),
-                    )
-
         except Exception as e:
             logger.warning(
                 "Failed to load state", session_id=ctx.session_id[:12], error=str(e)
@@ -574,37 +535,14 @@ class ExecutionOrchestrator:
                 max_redis_bytes = settings.state_max_redis_size_mb * 1024 * 1024
 
                 if raw_size > max_redis_bytes:
-                    # Large state: store blob in S3, pointer in Redis
+                    # Too large to keep: the next execution starts fresh.
                     logger.info(
-                        "State exceeds Redis threshold, storing in S3",
+                        "State too large, not persisted",
                         session_id=ctx.session_id[:12],
                         state_size_mb=round(raw_size / 1024 / 1024, 1),
                         threshold_mb=settings.state_max_redis_size_mb,
                     )
-                    archived = False
-                    if self.state_archival_service:
-                        archived = await self.state_archival_service.archive_state(
-                            ctx.session_id, ctx.new_state
-                        )
-                    if archived:
-                        await self.state_service.save_state_pointer(
-                            ctx.session_id,
-                            ctx.new_state,
-                            ttl_seconds=settings.state_ttl_seconds,
-                        )
-                    else:
-                        # S3 archival failed, fall back to Redis anyway
-                        logger.warning(
-                            "S3 archival failed, falling back to Redis",
-                            session_id=ctx.session_id[:12],
-                        )
-                        await self.state_service.save_state(
-                            ctx.session_id,
-                            ctx.new_state,
-                            ttl_seconds=settings.state_ttl_seconds,
-                        )
                 else:
-                    # Normal path: store in Redis
                     await self.state_service.save_state(
                         ctx.session_id,
                         ctx.new_state,
