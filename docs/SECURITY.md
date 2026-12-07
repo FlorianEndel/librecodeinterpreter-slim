@@ -7,7 +7,7 @@ Every execution runs in nsjail inside a private mount namespace (`src/services/s
 - No network: nsjail always gets `--iface_no_lo`, so there is not even loopback. `ENABLE_SANDBOX_NETWORK` cannot be turned on.
 - Hidden paths: `/data`, `/app`, `/opt/venv`, `/var/log` and other sessions' directories are covered by empty read-only tmpfs mounts. Only the session's own directory is visible as `/mnt/data`.
 - `/proc` is masked; `/tmp`, `/var/tmp` and `/run/lock` are fresh `noexec,nosuid,nodev` tmpfs mounts.
-- Code runs as uid 60001 (`SANDBOX_UID`) with a minimal environment (no API key, no `REDIS_URL`), rlimits on memory, file size, open files and processes, and the sandbox venv `/opt/sandbox-venv` (numpy, pandas, matplotlib, openpyxl).
+- Code runs as uid 60001 (`SANDBOX_UID`) with a minimal environment (no API key, no `REDIS_URL`), rlimits on memory, file size, open files and processes, and the sandbox venv `/opt/sandbox-venv` (packages in `docker/requirements/sandbox.txt`; none of them can reach the network).
 - The image has no setuid binaries, no pip and no compilers.
 
 `tests/functional/test_isolation.py` and `tests/smoke/sandbox_check.sh` check these properties against the built image in CI.
