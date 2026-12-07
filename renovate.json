@@ -1,0 +1,52 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":dependencyDashboard",
+    ":semanticCommits"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "matchFileNames": ["Dockerfile", "requirements.txt", "docker/requirements/**"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchFileNames": ["requirements-dev.txt", ".github/**"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "matchFileNames": ["docker/requirements/**"],
+      "groupName": "sandbox python packages"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "automerge": false,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "matchPackageNames": ["fastapi", "pydantic", "pydantic-settings", "uvicorn"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": ["ARG NSJAIL_REF=(?<currentDigest>[a-f0-9]{40})"],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "https://github.com/google/nsjail",
+      "currentValueTemplate": "master"
+    }
+  ]
+}
