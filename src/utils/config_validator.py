@@ -3,7 +3,6 @@
 import logging
 import shutil
 from typing import List, Dict, Any
-import redis
 from botocore.exceptions import ClientError
 
 from ..config import settings
@@ -36,7 +35,6 @@ class ConfigValidator:
         self._validate_file_config()
 
         # Validate external services
-        self._validate_redis_connection()
         self._validate_s3_connection()
         self._validate_nsjail()
 
@@ -90,35 +88,6 @@ class ConfigValidator:
         for ext in settings.allowed_file_extensions:
             if not ext.startswith("."):
                 self.errors.append(f"File extension must start with dot: {ext}")
-
-    def _validate_redis_connection(self):
-        """Validate Redis connection."""
-        try:
-            # Use Redis URL from settings
-            client = redis.from_url(
-                settings.get_redis_url(),
-                socket_timeout=settings.redis_socket_timeout,
-                socket_connect_timeout=settings.redis_socket_connect_timeout,
-                max_connections=settings.redis_max_connections,
-            )
-
-            # Test connection
-            client.ping()
-
-        except redis.ConnectionError as e:
-            # Treat as warning in development mode to allow startup without Redis
-            if settings.api_debug:
-                self.warnings.append(f"Cannot connect to Redis: {e}")
-            else:
-                self.errors.append(f"Cannot connect to Redis: {e}")
-        except redis.AuthenticationError as e:
-            self.errors.append(f"Redis authentication failed: {e}")
-        except Exception as e:
-            # Treat as warning in development mode
-            if settings.api_debug:
-                self.warnings.append(f"Redis validation error: {e}")
-            else:
-                self.errors.append(f"Redis validation error: {e}")
 
     def _validate_s3_connection(self):
         """Validate S3 storage connection."""

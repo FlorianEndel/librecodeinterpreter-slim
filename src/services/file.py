@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 # Local application imports
 from .interfaces import FileServiceInterface
 from ..config import settings
+from ..core.pool import redis_pool
 from ..models import FileInfo, FileUploadRequest
 from ..utils.id_generator import generate_file_id
 
@@ -26,10 +27,7 @@ class FileService(FileServiceInterface):
         """Initialize the file service with S3 and Redis clients."""
         self.s3_client = settings.s3.make_client()
 
-        # Initialize Redis client
-        self.redis_client = redis.from_url(
-            settings.get_redis_url(), decode_responses=True
-        )
+        self.redis_client = redis_pool.get_client()
 
         self.bucket_name = settings.s3_bucket
 

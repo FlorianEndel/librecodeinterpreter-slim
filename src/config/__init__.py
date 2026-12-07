@@ -10,12 +10,11 @@ Usage:
     # Access grouped settings
     settings.api.host
     settings.sandbox.nsjail_binary
-    settings.redis.get_url()
 
     # Or use the backward-compatible flat access
     settings.api_host
     settings.nsjail_binary
-    settings.get_redis_url()
+    settings.max_execution_time
 """
 
 import secrets
@@ -28,7 +27,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Import grouped configurations
 from .api import APIConfig
-from .redis import RedisConfig
 from .s3 import S3Config
 from .security import SecurityConfig
 from .resources import ResourcesConfig
@@ -107,15 +105,8 @@ class Settings(BaseSettings):
         default=False, description="Always false: sandboxes have no network."
     )
 
-    # Redis Configuration
-    redis_host: str = Field(default="localhost")
-    redis_port: int = Field(default=6379, ge=1, le=65535)
-    redis_password: Optional[str] = Field(default=None)
-    redis_db: int = Field(default=0, ge=0, le=15)
+    # State backend: in-process by default; set REDIS_URL to use a Redis server.
     redis_url: Optional[str] = Field(default=None)
-    redis_max_connections: int = Field(default=20, ge=1)
-    redis_socket_timeout: int = Field(default=5, ge=1)
-    redis_socket_connect_timeout: int = Field(default=5, ge=1)
 
     # S3 Storage Configuration
     s3_endpoint: str = Field(default="localhost:3900")
@@ -466,20 +457,6 @@ class Settings(BaseSettings):
         )
 
     @property
-    def redis(self) -> RedisConfig:
-        """Access Redis configuration group."""
-        return RedisConfig(
-            redis_host=self.redis_host,
-            redis_port=self.redis_port,
-            redis_password=self.redis_password,
-            redis_db=self.redis_db,
-            redis_url=self.redis_url,
-            redis_max_connections=self.redis_max_connections,
-            redis_socket_timeout=self.redis_socket_timeout,
-            redis_socket_connect_timeout=self.redis_socket_connect_timeout,
-        )
-
-    @property
     def s3(self) -> S3Config:
         """Access S3 storage configuration group."""
         return S3Config(
@@ -551,10 +528,6 @@ class Settings(BaseSettings):
             return True
         return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
 
-    def get_redis_url(self) -> str:
-        """Get Redis connection URL."""
-        return self.redis.get_url()
-
     def get_valid_api_keys(self) -> List[str]:
         """Get all valid API keys including the primary key."""
         return self.security.get_valid_api_keys()
@@ -587,7 +560,6 @@ __all__ = [
     "settings",
     # Grouped configs
     "APIConfig",
-    "RedisConfig",
     "S3Config",
     "SecurityConfig",
     "ResourcesConfig",
