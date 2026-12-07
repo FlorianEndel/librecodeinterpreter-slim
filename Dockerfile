@@ -76,6 +76,7 @@ COPY src/ /app/src/
 RUN find / -xdev \( -perm -4000 -o -perm -2000 \) -type f -exec chmod u-s,g-s {} + 2>/dev/null || true
 
 ENV PATH="/opt/venv/bin:${PATH}" \
+    APP_VERSION=${VERSION} \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
