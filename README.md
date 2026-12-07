@@ -7,12 +7,12 @@ Forked from upstream `main` at [`16474a4`](https://github.com/usnavy13/LibreCode
 ## Quick start
 
 ```bash
-cp .env.example .env          # set API_KEY: openssl rand -hex 32
+cp .env.example .env          # set API_KEY and/or JWT_PUBLIC_KEY
 docker compose up -d
 curl http://127.0.0.1:8000/health
 ```
 
-In LibreChat: `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and `LIBRECHAT_CODE_API_KEY=<API_KEY>`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+In LibreChat: `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and JWT mode (`CODEAPI_JWT_ENABLED=true` plus a key pair); older versions use `LIBRECHAT_CODE_API_KEY=<API_KEY>`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#librechat).
 
 ## What is different from upstream
 
@@ -21,7 +21,7 @@ In LibreChat: `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and `LIBRECH
 | Services | API, Redis, Garage (S3) | one container, one `/data` volume |
 | Languages | 13 | Python 3.15 (numpy, pandas, matplotlib, openpyxl) and bash |
 | Sandbox network | optional, via egress proxy | never |
-| Auth | many keys, master key, admin dashboard | one `API_KEY` |
+| Auth | many keys, master key, admin dashboard | one `API_KEY` and/or LibreChat's signed JWT |
 | Image | multi-GB, amd64 + arm64 | about 130 MB, amd64 |
 
 Session and Python state live in memory; a restart looks like an expired session to LibreChat, which re-uploads its files. The full list is in [CHANGELOG.md](CHANGELOG.md).

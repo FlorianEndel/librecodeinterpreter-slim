@@ -20,6 +20,7 @@ Open questions from the implementation plan (section 5), decided on 7 Dec 2026 s
 | Q14 | LibreChat settings | `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` (no `/v1`), `LIBRECHAT_CODE_API_KEY=<key>` | The API serves `/exec` etc. at the root. Current `@librechat/agents` uses node-fetch 3, which rejects keys embedded in the URL, so the key goes in `X-API-Key` ([LibreChat docs](https://www.librechat.ai/docs/configuration/tools/code_interpreter)). |
 | Q15 | LibreChat integration test | `@librechat/agents`' own `execute_code` tool, no full LibreChat | A full LibreChat needs MongoDB and an LLM key in CI; the tool is the exact client code that talks to this API. |
 | Q16 | GitHub plan and gates | Florian has GitHub Pro: a ruleset on `main` requires `static`, `tests`, `image`; GHCR package public; Renovate uses `platformAutomerge` | Pro allows rulesets on private repos, so GitHub itself enforces CI and merges Renovate PRs as soon as checks pass. Public package: the image holds no secrets and the homelab needs no token. |
+| Q17 | LibreChat ≥ 0.8.8 sends no key on code runs | Verify LibreChat's own JWT (`CODEAPI_JWT_ENABLED`) with `JWT_PUBLIC_KEY`; keep `API_KEY` as an option | Found at the homelab cut-over: every run got 401. LibreChat signs short-lived EdDSA tokens (`iss` librechat, `aud` codeapi); checking them keeps auth on without a shared secret in LibreChat. `AUTH_ENABLED=false` would also work on the internal network but drops a layer. |
 
 ## Manual steps for Florian
 
