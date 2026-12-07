@@ -12,12 +12,6 @@ class APIConfig(BaseSettings):
     debug: bool = Field(default=False, alias="api_debug")
     reload: bool = Field(default=False, alias="api_reload")
 
-    # SSL/HTTPS Configuration
-    enable_https: bool | None = Field(default=None)
-    ssl_cert_file: str = Field(default="/app/ssl/fullchain.pem")
-    ssl_key_file: str = Field(default="/app/ssl/privkey.pem")
-    ssl_ca_certs: str | None = Field(default=None)
-
     # CORS Configuration
     enable_cors: bool = Field(default=False)
     cors_origins: list[str] = Field(default_factory=list)

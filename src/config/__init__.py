@@ -64,14 +64,6 @@ class Settings(BaseSettings):
     api_debug: bool = Field(default=False)
     api_reload: bool = Field(default=False)
 
-    # SSL/HTTPS Configuration
-    # HTTPS is auto-enabled when ssl_cert_file and ssl_key_file exist on disk.
-    # Override with ENABLE_HTTPS=false to force HTTP even if certs are present.
-    enable_https: Optional[bool] = Field(default=None)
-    ssl_cert_file: str = Field(default="/app/ssl/fullchain.pem")
-    ssl_key_file: str = Field(default="/app/ssl/privkey.pem")
-    ssl_ca_certs: Optional[str] = Field(default=None)
-
     # Authentication: one key, required unless AUTH_ENABLED=false
     api_key: Optional[str] = Field(default=None, repr=False)
     auth_enabled: bool = Field(
@@ -329,10 +321,6 @@ class Settings(BaseSettings):
             api_port=self.api_port,
             api_debug=self.api_debug,
             api_reload=self.api_reload,
-            enable_https=self.enable_https,
-            ssl_cert_file=self.ssl_cert_file,
-            ssl_key_file=self.ssl_key_file,
-            ssl_ca_certs=self.ssl_ca_certs,
             enable_cors=self.enable_cors,
             cors_origins=self.cors_origins,
             enable_docs=self.enable_docs,
@@ -390,23 +378,6 @@ class Settings(BaseSettings):
     # ========================================================================
     # HELPER METHODS (preserved from original)
     # ========================================================================
-
-    @property
-    def https_enabled(self) -> bool:
-        """Check if HTTPS should be enabled.
-
-        Auto-detects: if enable_https is not explicitly set, returns True
-        when both ssl_cert_file and ssl_key_file exist on disk.
-        """
-        if self.enable_https is not None:
-            return self.enable_https
-        return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
-
-    def validate_ssl_files(self) -> bool:
-        """Validate that SSL files exist when HTTPS is enabled."""
-        if not self.https_enabled:
-            return True
-        return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
 
     def get_session_ttl_minutes(self) -> int:
         """Get session TTL in minutes for backward compatibility."""
