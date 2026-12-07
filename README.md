@@ -12,7 +12,7 @@ docker compose up -d
 curl http://127.0.0.1:8000/health
 ```
 
-In LibreChat: `LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+In LibreChat: `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and `LIBRECHAT_CODE_API_KEY=<API_KEY>`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What is different from upstream
 

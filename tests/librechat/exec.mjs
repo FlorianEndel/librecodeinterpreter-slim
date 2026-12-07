@@ -1,8 +1,8 @@
 // Drives the running API with LibreChat's own execute_code tool
 // (@librechat/agents), the way an agent run would: upload a CSV, chart it
 // and write an .xlsx, download the .xlsx, then read it in a follow-up call.
-// The tool reads LIBRECHAT_CODE_BASEURL with the key embedded as URL
-// credentials, exactly like a LibreChat deployment (sent as Basic auth).
+// Configured like LibreChat: base URL from LIBRECHAT_CODE_BASEURL, the key
+// as the X-API-Key header (LIBRECHAT_CODE_API_KEY in LibreChat's .env).
 // Usage: API_BASE=http://127.0.0.1:8000 API_KEY=... node exec.mjs
 import assert from "node:assert/strict";
 import { createCodeExecutionTool } from "@librechat/agents";
@@ -11,10 +11,8 @@ const base = (process.env.API_BASE ?? "http://127.0.0.1:8000").replace(/\/$/, ""
 const key = process.env.API_KEY;
 assert.ok(key, "API_KEY is required");
 const auth = { "x-api-key": key };
-const url = new URL(base);
-url.username = key;
-process.env.LIBRECHAT_CODE_BASEURL = url.href.replace(/\/$/, "");
-const tool = createCodeExecutionTool();
+process.env.LIBRECHAT_CODE_BASEURL = base;
+const tool = createCodeExecutionTool({ authHeaders: { "X-API-Key": key } });
 
 let callId = 0;
 async function run(code, { lang = "py", session_id, files } = {}) {

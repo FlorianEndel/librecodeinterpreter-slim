@@ -217,7 +217,7 @@ Order matters here: state backend first (it unblocks file metadata), then file s
 | --- | --- | --- |
 | 4.1 | `docker network create --internal librechat-code`; attach LibreChat's API container to it. | homelab compose |
 | 4.2 | Classic PAT with `read:packages` only; `docker login ghcr.io` on the LXC. | LXC |
-| 4.3 | Add the one-service compose from the project plan, pinned to `1.0.0`; set `LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000`. Run it side by side with the old stack first, switching LibreChat's URL to cut over. | homelab repo |
+| 4.3 | Add the one-service compose from the project plan, pinned to `1.0.0`; set `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and `LIBRECHAT_CODE_API_KEY=<API_KEY>`. Run it side by side with the old stack first, switching LibreChat's URL to cut over. | homelab repo |
 | 4.4 | Privilege test: try `SYS_ADMIN` + `apparmor:unconfined`; if nsjail can't create namespaces, `privileged: true`. Record what worked in the README (closes the project plan's open question 3). | LXC |
 | 4.5 | Homelab Renovate: `hostRules` for `ghcr.io` with the read-only token (encrypted or via the hosted app's secrets), a `packageRule` automerging patch/minor of `librecodeinterpreter-slim`. | homelab `renovate.json` |
 | 4.6 | Checks: `/health` lists only `py` and `bash`; LibreChat E2E; same after `docker compose restart`; from inside the container `python -c "import urllib.request; urllib.request.urlopen('https://example.com')"` fails. | — |

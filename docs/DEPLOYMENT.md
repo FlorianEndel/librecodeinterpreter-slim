@@ -22,8 +22,11 @@ What the compose file sets and why:
 Put both on one internal network (`docker network create --internal librechat-code`) and set in LibreChat's `.env`:
 
 ```
-LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000
+LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000
+LIBRECHAT_CODE_API_KEY=<API_KEY>
 ```
+
+LibreChat sends the key as `X-API-Key`. Older versions that put the key into the URL (`http://<key>@host`, sent as Basic auth) still work.
 
 ## Restarts
 

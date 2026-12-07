@@ -62,7 +62,7 @@ Reading the upstream `Dockerfile` points to five causes, all fixable in a fork:
 
 **In scope**
 
-- **Drop-in for LibreChat:** the same endpoints (`/exec`, `/upload`, `/download`, `/files`), the same auth (API key embedded in `LIBRECHAT_CODE_BASEURL`, sent as Basic auth) and the same responses.
+- **Drop-in for LibreChat:** the same endpoints (`/exec`, `/upload`, `/download`, `/files`), the same auth (`X-API-Key` from LibreChat's `LIBRECHAT_CODE_API_KEY`; Basic auth from a key in the URL still works) and the same responses.
 - **One container:** one named volume and a short `.env` file.
 - **Languages:** Python and bash in nsjail. Python starts with numpy, pandas, matplotlib and openpyxl.
 - **No network:** none inside the sandboxes, and no outbound connections from the container.
@@ -308,7 +308,7 @@ volumes:
 ```
 
 1. **Network:** create `librechat-code` once with `--internal`, and attach LibreChat's API container to it as well. LibreChat reaches `http://code-interpreter:8000`; the code interpreter has no route out and publishes no host port.
-2. **LibreChat settings:** `LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000` (the API has no `/v1` prefix). Only the host name changes; the key embedded in the URL keeps working as Basic auth.
+2. **LibreChat settings:** `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and `LIBRECHAT_CODE_API_KEY=<API_KEY>` (sent as `X-API-Key`; the API has no `/v1` prefix). A key embedded in the URL also still works as Basic auth for older LibreChat versions.
 3. **Private image pulls:** `docker login ghcr.io` with a classic personal access token limited to `read:packages`. This token never goes into the code repo's CI.
 4. **Homelab Renovate:** a host rule for `ghcr.io` with the same read-only token, and a package rule that automerges patch and minor versions of `librecodeinterpreter-slim` and leaves majors for review. Your existing deploy step applies the merged version.
 5. **Privileges:** start with `SYS_ADMIN` plus `apparmor:unconfined`. If nsjail can't create its namespaces in the nested LXC, fall back to `privileged: true`; that is no worse than today.

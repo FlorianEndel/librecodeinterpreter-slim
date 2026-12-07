@@ -9,7 +9,7 @@ Settings come from environment variables or `.env`. Only `API_KEY` is required.
 | `API_KEY` | none | Required, at least 32 characters (`openssl rand -hex 32`). Startup fails without it. Never logged. |
 | `AUTH_ENABLED` | `true` | `false` skips the key check. Only behind a network nobody else can reach. |
 
-Clients send the key as `x-api-key: <key>` or as Basic auth with the key as user name. LibreChat does the latter when the key is in the URL: `LIBRECHAT_CODE_BASEURL=http://<key>@code-interpreter:8000`. After 10 failed attempts within an hour a client address gets `429`.
+Clients send the key as `x-api-key: <key>` (current LibreChat, from `LIBRECHAT_CODE_API_KEY`) or as Basic auth with the key as user name (older LibreChat with the key in `LIBRECHAT_CODE_BASEURL`). After 10 failed attempts within an hour a client address gets `429`.
 
 ## Limits
 
