@@ -102,19 +102,17 @@ class TestExtractApiKey:
 
 
 class TestGetClientIp:
-    """Light coverage so refactoring the helper module doesn't drop these."""
+    def test_peer_address_used(self):
+        request = _make_request({})
+        request.client.host = "10.0.0.5"
+        assert get_client_ip(request) == "10.0.0.5"
 
-    def test_x_forwarded_for_first_ip(self):
-        request = _make_request({"x-forwarded-for": "1.2.3.4, 5.6.7.8"})
-        request.client = None
-        assert get_client_ip(request) == "1.2.3.4"
+    def test_forwarded_headers_ignored(self):
+        request = _make_request({"x-forwarded-for": "1.2.3.4", "x-real-ip": "5.6.7.8"})
+        request.client.host = "10.0.0.5"
+        assert get_client_ip(request) == "10.0.0.5"
 
-    def test_x_real_ip_fallback(self):
-        request = _make_request({"x-real-ip": "9.10.11.12"})
-        request.client = None
-        assert get_client_ip(request) == "9.10.11.12"
-
-    def test_unknown_when_no_source(self):
+    def test_unknown_when_no_client(self):
         request = _make_request({})
         request.client = None
         assert get_client_ip(request) == "unknown"

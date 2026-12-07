@@ -25,7 +25,7 @@ def client():
 @pytest.fixture
 def auth_headers():
     """Provide authentication headers for tests."""
-    return {"x-api-key": "test-api-key-for-testing-12345"}
+    return {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
 
 def create_session(session_id: str) -> Session:

@@ -25,7 +25,6 @@ import structlog
 from ..config import settings
 from ..config.languages import is_supported_language
 from ..core.events import event_bus, ExecutionCompleted
-from ..models.metrics import DetailedExecutionMetrics
 from ..models import (
     ExecRequest,
     ExecResponse,
@@ -72,9 +71,6 @@ class ExecutionContext:
     initial_state: Optional[str] = None
     new_state: Optional[str] = None
     state_errors: Optional[List[str]] = None
-    # Metrics tracking fields
-    api_key_hash: Optional[str] = None
-    is_env_key: bool = False
     container_source: str = "pool_hit"  # pool_hit, pool_miss, pool_disabled
     execution_start_time: Optional[datetime] = None
 
@@ -108,16 +104,12 @@ class ExecutionOrchestrator:
         self,
         request: ExecRequest,
         request_id: str = "",
-        api_key_hash: Optional[str] = None,
-        is_env_key: bool = False,
     ) -> ExecResponse:
         """Execute code and return LibreChat-compatible response.
 
         Args:
             request: The execution request
             request_id: Optional request ID for logging
-            api_key_hash: Hash of the API key for metrics tracking
-            is_env_key: True if using env var API key (no rate limiting)
 
         Returns:
             ExecResponse: LibreChat-compatible response with session_id, files, stdout, stderr
@@ -125,8 +117,6 @@ class ExecutionOrchestrator:
         ctx = ExecutionContext(
             request=request,
             request_id=request_id,
-            api_key_hash=api_key_hash,
-            is_env_key=is_env_key,
             execution_start_time=datetime.now(),
         )
 
@@ -797,7 +787,7 @@ class ExecutionOrchestrator:
         """Cleanup resources after execution.
 
         - Destroys the container in background (non-blocking for faster response)
-        - Publishes ExecutionCompleted event for metrics
+        - Publishes ExecutionCompleted event
         """
         # Destroy sandbox in background for faster response.
         # Use sandbox_pool.destroy_sandbox() which kills the REPL process
@@ -833,7 +823,7 @@ class ExecutionOrchestrator:
         else:
             logger.debug("No sandbox in context to destroy")
 
-        # Publish event for metrics
+        # Publish completion event
         try:
             execution_time_ms = None
             success = True
@@ -856,73 +846,9 @@ class ExecutionOrchestrator:
                 )
             )
 
-            # Record detailed metrics
-            if settings.detailed_metrics_enabled:
-                await self._record_detailed_metrics(ctx, execution_time_ms, status)
-
         except Exception as e:
             logger.warning(
                 "Failed to publish execution completed event",
                 session_id=ctx.session_id,
                 error=str(e),
             )
-
-    async def _record_detailed_metrics(
-        self, ctx: ExecutionContext, execution_time_ms: Optional[float], status: str
-    ) -> None:
-        """Record detailed execution metrics for analytics.
-
-        Args:
-            ctx: Execution context
-            execution_time_ms: Execution time in milliseconds
-            status: Execution status (completed, failed, timeout)
-        """
-        try:
-            from .metrics import metrics_service
-
-            # Get memory usage if available
-            memory_peak_mb = None
-            if ctx.execution and hasattr(ctx.execution, "memory_peak_mb"):
-                memory_peak_mb = ctx.execution.memory_peak_mb
-
-            # Count files
-            files_uploaded = len(ctx.mounted_files) if ctx.mounted_files else 0
-            files_generated = len(ctx.generated_files) if ctx.generated_files else 0
-
-            # Get output size
-            output_size = len(ctx.stdout.encode()) + len(ctx.stderr.encode())
-
-            # Get state size if available
-            state_size = len(ctx.new_state.encode()) if ctx.new_state else None
-
-            # Check if REPL mode was used
-            repl_mode = (
-                ctx.request.lang == "py"
-                and settings.repl_enabled
-                and settings.sandbox_pool_enabled
-            )
-
-            metrics = DetailedExecutionMetrics(
-                execution_id=(
-                    ctx.execution.execution_id if ctx.execution else ctx.request_id
-                ),
-                session_id=ctx.session_id or "",
-                api_key_hash=ctx.api_key_hash[:16] if ctx.api_key_hash else "unknown",
-                user_id=ctx.request.user_id,
-                entity_id=ctx.request.entity_id,
-                language=ctx.request.lang,
-                status=status,
-                execution_time_ms=execution_time_ms or 0,
-                memory_peak_mb=memory_peak_mb,
-                container_source=ctx.container_source,
-                repl_mode=repl_mode,
-                files_uploaded=files_uploaded,
-                files_generated=files_generated,
-                output_size_bytes=output_size,
-                state_size_bytes=state_size,
-            )
-
-            await metrics_service.record_execution(metrics)
-
-        except Exception as e:
-            logger.warning("Failed to record detailed metrics", error=str(e))

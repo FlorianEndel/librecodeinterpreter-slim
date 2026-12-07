@@ -17,11 +17,9 @@ Usage:
     settings.max_execution_time
 """
 
-import secrets
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
-import structlog
 from pydantic import Field, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -66,35 +64,13 @@ class Settings(BaseSettings):
     api_debug: bool = Field(default=False)
     api_reload: bool = Field(default=False)
 
-    # SSL/HTTPS Configuration
-    # HTTPS is auto-enabled when ssl_cert_file and ssl_key_file exist on disk.
-    # Override with ENABLE_HTTPS=false to force HTTP even if certs are present.
-    enable_https: Optional[bool] = Field(default=None)
-    ssl_cert_file: str = Field(default="/app/ssl/fullchain.pem")
-    ssl_key_file: str = Field(default="/app/ssl/privkey.pem")
-    ssl_ca_certs: Optional[str] = Field(default=None)
-
-    # Authentication Configuration
-    api_key: str = Field(
-        default_factory=lambda: secrets.token_urlsafe(24),
-        min_length=16,
-    )
-    api_keys: Optional[str] = Field(default=None)
-
-    # API Key Management Configuration
-    master_api_key: Optional[str] = Field(
-        default=None,
-        description="Master API key for admin operations (CLI key management)",
-    )
-    rate_limit_enabled: bool = Field(
-        default=True, description="Enable per-key rate limiting for Redis-managed keys"
-    )
+    # Authentication: one key, required unless AUTH_ENABLED=false
+    api_key: Optional[str] = Field(default=None, repr=False)
     auth_enabled: bool = Field(
         default=True,
         description=(
             "Require x-api-key (or equivalent Basic auth) on user endpoints. "
-            "Set false when running behind a trusted network boundary. "
-            "Admin endpoints always require MASTER_API_KEY regardless."
+            "Set false only behind a trusted network boundary."
         ),
     )
 
@@ -211,40 +187,6 @@ class Settings(BaseSettings):
         ge=1,
         le=500,
         description="Max state size (MB, raw bytes) to persist. Larger states are not kept.",
-    )
-
-    # Detailed Metrics Configuration
-    detailed_metrics_enabled: bool = Field(
-        default=True,
-        description="Enable detailed per-key, per-language metrics tracking",
-    )
-
-    # SQLite Metrics Configuration
-    sqlite_metrics_enabled: bool = Field(
-        default=True,
-        description="Enable SQLite-based metrics storage for long-term analytics",
-    )
-    sqlite_metrics_db_path: str = Field(
-        default="data/metrics.db",
-        description="Path to SQLite metrics database file",
-    )
-    metrics_execution_retention_days: int = Field(
-        default=90,
-        ge=7,
-        le=365,
-        description="Retain individual execution records for this many days",
-    )
-    metrics_daily_retention_days: int = Field(
-        default=365,
-        ge=30,
-        le=730,
-        description="Retain daily aggregate records for this many days",
-    )
-    metrics_aggregation_interval_minutes: int = Field(
-        default=60,
-        ge=5,
-        le=1440,
-        description="How often to run metrics aggregation (minutes)",
     )
 
     # Security Configuration
@@ -367,25 +309,6 @@ class Settings(BaseSettings):
     # VALIDATORS (preserved from original)
     # ========================================================================
 
-    @validator("api_key")
-    def warn_auto_generated_api_key(cls, v):
-        """Log a warning if API_KEY was not explicitly set."""
-        import os
-
-        if not os.environ.get("API_KEY"):
-            _config_logger = structlog.get_logger("config")
-            _config_logger.warning(
-                "API_KEY not set in environment; using auto-generated key. "
-                "Set API_KEY explicitly for production use.",
-                auto_generated_key=v,
-            )
-        return v
-
-    @validator("api_keys")
-    def parse_api_keys(cls, v):
-        """Parse comma-separated API keys into a list."""
-        return [key.strip() for key in v.split(",") if key.strip()] if v else None
-
     # ========================================================================
     # GROUPED CONFIG ACCESS (new)
     # ========================================================================
@@ -398,10 +321,6 @@ class Settings(BaseSettings):
             api_port=self.api_port,
             api_debug=self.api_debug,
             api_reload=self.api_reload,
-            enable_https=self.enable_https,
-            ssl_cert_file=self.ssl_cert_file,
-            ssl_key_file=self.ssl_key_file,
-            ssl_ca_certs=self.ssl_ca_certs,
             enable_cors=self.enable_cors,
             cors_origins=self.cors_origins,
             enable_docs=self.enable_docs,
@@ -423,7 +342,6 @@ class Settings(BaseSettings):
         """Access security configuration group."""
         return SecurityConfig(
             api_key=self.api_key,
-            api_keys=self.api_keys if isinstance(self.api_keys, str) else None,
             auth_enabled=self.auth_enabled,
             enable_network_isolation=self.enable_network_isolation,
             enable_filesystem_isolation=self.enable_filesystem_isolation,
@@ -460,27 +378,6 @@ class Settings(BaseSettings):
     # ========================================================================
     # HELPER METHODS (preserved from original)
     # ========================================================================
-
-    @property
-    def https_enabled(self) -> bool:
-        """Check if HTTPS should be enabled.
-
-        Auto-detects: if enable_https is not explicitly set, returns True
-        when both ssl_cert_file and ssl_key_file exist on disk.
-        """
-        if self.enable_https is not None:
-            return self.enable_https
-        return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
-
-    def validate_ssl_files(self) -> bool:
-        """Validate that SSL files exist when HTTPS is enabled."""
-        if not self.https_enabled:
-            return True
-        return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
-
-    def get_valid_api_keys(self) -> List[str]:
-        """Get all valid API keys including the primary key."""
-        return self.security.get_valid_api_keys()
 
     def get_session_ttl_minutes(self) -> int:
         """Get session TTL in minutes for backward compatibility."""

@@ -70,7 +70,6 @@ RUN mkdir -p /var/lib/code-interpreter/sandboxes /var/lib/code-interpreter/empty
 WORKDIR /app
 COPY --chmod=0755 docker/repl_server.py docker/ptc_server.py docker/ptc_bash_server.py docker/entrypoint.sh /opt/
 COPY src/ /app/src/
-COPY dashboard/ /app/dashboard/
 
 # Strip setuid/setgid bits so nothing in the sandbox can regain privileges.
 RUN find / -xdev \( -perm -4000 -o -perm -2000 \) -type f -exec chmod u-s,g-s {} + 2>/dev/null || true
