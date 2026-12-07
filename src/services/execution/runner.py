@@ -550,8 +550,8 @@ class CodeExecutionRunner:
         # Standard execution path for non-REPL sandboxes
         exec_command = lang_config.execution_command
 
-        # For stdin-based languages (except ts which compiles first)
-        if lang_config.uses_stdin and language != "ts":
+        # Python and bash read the code from stdin
+        if lang_config.uses_stdin:
             return await self.sandbox_manager.execute_command(
                 sandbox_info,
                 exec_command,
@@ -563,10 +563,6 @@ class CodeExecutionRunner:
         # For file-based languages
         extension = lang_config.file_extension
         code_filename = f"code.{extension}"
-        if language == "java":
-            code_filename = "Code.java"
-        elif language == "ts":
-            code_filename = "code.ts"
 
         # Direct memory-to-sandbox transfer (no tempfiles)
         dest_path = f"/mnt/data/{code_filename}"

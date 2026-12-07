@@ -186,13 +186,6 @@ class OutputProcessor:
         if "permission denied" in stderr_lower:
             return "File permission error occurred during execution. Please try again."
 
-        # Java compilation errors
-        if (
-            "javac: not found" in stderr_lower
-            or "javac: command not found" in stderr_lower
-        ):
-            return "Java compilation not supported. Please use simple Java code that doesn't require compilation."
-
         # Memory-related errors
         if any(term in stderr_lower for term in ["out of memory", "memory error"]):
             return "Code execution failed due to memory limitations. Please reduce memory usage."

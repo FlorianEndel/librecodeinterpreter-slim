@@ -29,7 +29,7 @@ from ...core.events import (
     PoolExhausted,
 )
 from .manager import SandboxManager
-from .nsjail import NsjailConfig, SandboxInfo
+from .nsjail import SANDBOX_PYTHON, NsjailConfig, SandboxInfo, build_mount_wrapper
 from .repl_executor import SandboxREPLExecutor, SandboxREPLProcess
 
 logger = structlog.get_logger(__name__)
@@ -375,53 +375,14 @@ class SandboxPool:
             env = self._sandbox_manager.executor._build_sanitized_env("py")
             nsjail_args = self._nsjail_config.build_args(
                 sandbox_dir=str(sandbox_info.data_dir),
-                command=["/usr/bin/python3", "/opt/repl_server.py"],
+                command=[SANDBOX_PYTHON, "/opt/repl_server.py"],
                 language="py",
                 repl_mode=True,
-                # Honor ENABLE_SANDBOX_NETWORK so pooled REPL sandboxes can
-                # also reach the inline egress proxy for skill installs.
-                network=bool(settings.enable_sandbox_network),
                 env=env,
             )
 
-            # Wrap nsjail in unshare+mount so /mnt/data resolves to sandbox dir
-            import shlex
-
-            nsjail_cmd = " ".join(
-                shlex.quote(str(a)) for a in [settings.nsjail_binary] + nsjail_args
-            )
-            tmpfs_size = settings.sandbox_tmpfs_size_mb
-            noexec_tmpfs = "noexec,nosuid,nodev,"
-            deps_path = settings.skill_deps_path
-
-            wrapper_cmd = (
-                # Bind sandbox dir to /mnt/data (before hiding sandboxes dir)
-                f"mount --bind {shlex.quote(str(sandbox_info.data_dir))} /mnt/data && "
-                # BUG-001: Hide other sessions' sandbox directories
-                f"mount -t tmpfs -o size=1k tmpfs /var/lib/code-interpreter/sandboxes && "
-                # BUG-002: Hide metrics database
-                f"mount -t tmpfs -o size=1k tmpfs /app/data && "
-                # BUG-004: Hide log directory
-                f"mount -t tmpfs -o size=1k tmpfs /var/log && "
-                # BUG-005: Hide SSL certs and application source
-                f"mount -t tmpfs -o size=1k tmpfs /app/ssl && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/dashboard && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/src && "
-                # BUG-003: Hide /proc (REPL is Python-only, always safe to mask)
-                f"mount --bind /var/lib/code-interpreter/empty_proc /proc && "
-                # BUG-007: Ephemeral /tmp with noexec,nosuid,nodev
-                f"mount -t tmpfs -o {noexec_tmpfs}size={tmpfs_size}m,mode=1777 tmpfs /tmp && "
-                # BUG-008: Lock down other writable paths
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1777 tmpfs /var/tmp && "
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1777 tmpfs /run/lock && "
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1733 tmpfs /var/lib/php/sessions && "
-                # BUG-008: skill-deps nosuid,nodev (not noexec — installed CLIs need exec)
-                f"(test -d {shlex.quote(deps_path)} && "
-                f"mount --bind {shlex.quote(deps_path)} {shlex.quote(deps_path)} && "
-                f"mount -o remount,bind,nosuid,nodev {shlex.quote(deps_path)} "
-                f"|| true) && "
-                # Execute nsjail
-                f"{nsjail_cmd}"
+            wrapper_cmd = build_mount_wrapper(
+                str(sandbox_info.data_dir), nsjail_args, mask_proc=True
             )
 
             proc = await asyncio.create_subprocess_exec(

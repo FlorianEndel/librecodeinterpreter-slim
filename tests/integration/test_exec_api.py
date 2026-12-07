@@ -223,15 +223,7 @@ class TestExecEndpoint:
         """Test executing code in different languages."""
         test_cases = [
             {"lang": "py", "code": "print('Hello Python')"},
-            {"lang": "js", "code": "console.log('Hello JavaScript')"},
-            {
-                "lang": "go",
-                "code": 'package main\nimport "fmt"\nfunc main() { fmt.Println("Hello Go") }',
-            },
-            {
-                "lang": "java",
-                "code": 'public class Main { public static void main(String[] args) { System.out.println("Hello Java"); } }',
-            },
+            {"lang": "bash", "code": "echo Hello bash"},
         ]
 
         for test_case in test_cases:

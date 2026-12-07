@@ -4,7 +4,7 @@ import pytest
 from pathlib import Path
 from datetime import datetime
 
-from src.services.sandbox.nsjail import NsjailConfig, SandboxInfo
+from src.services.sandbox.nsjail import NsjailConfig, SandboxInfo, build_mount_wrapper
 
 
 class TestNsjailConfigBuildArgs:
@@ -39,18 +39,16 @@ class TestNsjailConfigBuildArgs:
         # Should NOT have --disable_clone_newnet
         assert "--disable_clone_newnet" not in args
 
-    def test_network_enabled(self):
-        """Test network access when enabled (disable network namespace)."""
+    def test_build_args_has_no_network_parameter(self):
+        """Network access cannot be requested: there is no parameter for it."""
         config = NsjailConfig()
-        args = config.build_args(
-            sandbox_dir="/tmp/sandbox/data",
-            command=["python3", "code.py"],
-            language="py",
-            network=True,
-        )
-        # When network=True, network namespace is disabled
-        assert "--disable_clone_newnet" in args
-        assert "--iface_no_lo" not in args
+        with pytest.raises(TypeError):
+            config.build_args(
+                sandbox_dir="/tmp/sandbox/data",
+                command=["python3", "code.py"],
+                language="py",
+                network=True,
+            )
 
     def test_timeout_set(self):
         """Test timeout is passed correctly."""
@@ -82,7 +80,7 @@ class TestNsjailConfigBuildArgs:
     def test_different_languages(self):
         """Test args generation for different languages."""
         config = NsjailConfig()
-        for lang in ["py", "js", "go", "java", "c", "cpp", "rs"]:
+        for lang in ["py", "bash"]:
             args = config.build_args(
                 sandbox_dir="/tmp/sandbox/data",
                 command=["echo", "test"],
@@ -269,3 +267,28 @@ class TestSandboxInfo:
         assert info.language == "go"
         assert info.session_id == "session-456"
         assert info.created_at == now
+
+
+class TestMountWrapper:
+    """The sandbox's filesystem view hides API data and source."""
+
+    def test_hides_sensitive_paths(self):
+        cmd = build_mount_wrapper("/var/lib/x/data", ["--mode", "o"], mask_proc=True)
+        for path in [
+            "/data",
+            "/app",
+            "/opt/venv",
+            "/var/lib/code-interpreter/sandboxes",
+        ]:
+            assert f"tmpfs {path} &&" in cmd
+        assert cmd.startswith("mount --bind /var/lib/x/data /mnt/data && ")
+        assert "empty_proc /proc" in cmd
+        assert cmd.rstrip().split(" && ")[-1].startswith("exec ")
+
+    def test_bash_keeps_proc(self):
+        cmd = build_mount_wrapper("/d", [], mask_proc=False)
+        assert "/proc" not in cmd
+
+    def test_data_dir_is_quoted(self):
+        cmd = build_mount_wrapper("/d/x; rm -rf /", [], mask_proc=True)
+        assert "'/d/x; rm -rf /'" in cmd

@@ -45,11 +45,11 @@ LABEL org.opencontainers.image.title="librecodeinterpreter-slim" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
-# Debian security updates the base image hasn't picked up yet, plus nsjail's
-# runtime libraries; no compilers, no iptables.
+# Debian security updates the base image hasn't picked up yet, nsjail's
+# runtime libraries and jq (bash tool calling); no compilers, no iptables.
 RUN apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-        libprotobuf32t64 libnl-route-3-200 \
+        libprotobuf32t64 libnl-route-3-200 jq \
     && rm -rf /var/lib/apt/lists/* \
     # Nothing installs packages at runtime: remove pip from the base interpreter.
     && python -m pip uninstall -y pip \

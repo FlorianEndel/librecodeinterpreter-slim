@@ -79,28 +79,10 @@ def preload_libraries():
         ("matplotlib", None),
         ("matplotlib.pyplot", "plt"),
 
-        # Scientific computing
-        ("scipy", None),
-        ("scipy.stats", None),
-        ("scipy.optimize", None),
+        # Excel (pandas uses it for .xlsx)
+        ("openpyxl", None),
 
-        # Machine learning
-        ("sklearn", None),
-        ("sklearn.linear_model", None),
-        ("sklearn.datasets", None),
-
-        # Image processing
-        ("cv2", None),
-        ("PIL", None),
-        ("PIL.Image", "Image"),
-
-        # Symbolic math
-        ("sympy", "sp"),
-
-        # Other common packages
-        ("networkx", "nx"),
-        ("statsmodels", None),
-        ("statsmodels.api", "sm"),
+        # Backlog packages add their preload lines here when reactivated.
 
         # Standard library (fast, but preload anyway)
         ("json", None),
