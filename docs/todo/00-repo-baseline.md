@@ -13,7 +13,7 @@
 - [x] Remove upstream's release workflow, which publishes to upstream's GHCR (8f597b9)
 - [ ] Install Renovate app on this repo, merge onboarding PR (0.5) — manual, see `docs/decisions.md`
 - [x] Minimal `ci.yml`: lint + unit tests, actions pinned by SHA, `contents: read` (0.6) (e9a1898)
-- [ ] Repo settings: squash merge only, delete head branches (0.7) — manual, see `docs/decisions.md`
+- [ ] Repo settings: merge commits only, delete head branches (0.7) — manual, see `docs/decisions.md`
 - [ ] Baseline: image size and Trivy counts of the upstream image → `docs/baseline.md` (0.8)
 - [ ] Baseline: idle RAM on the homelab — manual, see `docs/decisions.md`
 
