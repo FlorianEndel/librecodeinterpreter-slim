@@ -3,17 +3,19 @@
 **Goal:** private repo that mirrors upstream, Renovate onboarded, minimal CI, baseline numbers recorded.
 **Milestone:** M0 · **Branch:** `chore/repo-setup` (the initial import is the only direct push to `main`)
 **Docs:** [Project plan](../Slim%20Fork%20–%20Project%20Plan.md#repo-setup) · [Implementation plan, phase 0](../Slim%20Fork%20–%20Implementation%20Plan.md#phase-0--repo-baseline-and-automation-skeleton-m0-23-h)
-**Blocked by:** Q1 (GitHub owner), Q2 (this folder becomes the repo), Q9 (who measures the baseline)
+**Decisions:** Q1, Q2, Q9 in [decisions](../decisions.md)
 
 ## Checklist
-- [ ] Create private repo `librecodeinterpreter-slim` on GitHub (0.1)
-- [ ] Clone upstream into this folder, keep history, add `upstream` remote, push `main` (0.2)
-- [ ] README: upstream start SHA and "Changes from upstream" section (0.3, 0.4)
-- [ ] Remove `.github/dependabot.yml`, add `renovate.json` from the project plan (0.5)
-- [ ] Install Renovate app on this repo, merge onboarding PR (0.5)
-- [ ] Minimal `ci.yml`: lint + unit tests, actions pinned by SHA, `contents: read` (0.6)
-- [ ] Repo settings: squash merge only, delete head branches (0.7)
-- [ ] Measure baseline on the homelab: image size, idle RAM, Trivy counts → `docs/baseline.md` (0.8)
+- [x] Create private repo `librecodeinterpreter-slim` on GitHub (0.1, by Florian)
+- [x] Push upstream history plus docs to `main`, `upstream` remote kept (0.2) (0a8a5ae)
+- [x] README: upstream start SHA and "Changes from upstream" section (0.3, 0.4) (3c880e6)
+- [x] Remove `.github/dependabot.yml`, add `renovate.json` from the project plan (0.5) (9c44da2, d344f05)
+- [x] Remove upstream's release workflow, which publishes to upstream's GHCR (8f597b9)
+- [ ] Install Renovate app on this repo, merge onboarding PR (0.5) — manual, see `docs/decisions.md`
+- [x] Minimal `ci.yml`: lint + unit tests, actions pinned by SHA, `contents: read` (0.6) (e9a1898)
+- [ ] Repo settings: squash merge only, delete head branches (0.7) — manual, see `docs/decisions.md`
+- [ ] Baseline: image size and Trivy counts of the upstream image → `docs/baseline.md` (0.8)
+- [ ] Baseline: idle RAM on the homelab — manual, see `docs/decisions.md`
 
 ## Done when
 - Renovate's first PRs exist and CI runs green on a PR.
