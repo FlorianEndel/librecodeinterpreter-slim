@@ -10,12 +10,10 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 # Local application imports
-from .api import files, exec, health, admin, dashboard_metrics, programmatic
+from .api import files, exec, health, programmatic
 from .config import settings
 from .middleware.security import SecurityMiddleware, RequestLoggingMiddleware
 from .middleware.metrics import MetricsMiddleware
@@ -177,19 +175,13 @@ async def lifespan(app: FastAPI):
         logger.error("Configuration validation failed - shutting down")
         sys.exit(1)
 
-    if settings.api_key == "test-api-key":
-        logger.warning("Using default API key - CHANGE THIS IN PRODUCTION!")
     if settings.api_debug:
         logger.warning("Debug mode is enabled - disable in production")
     if not settings.auth_enabled:
         logger.warning(
             "AUTHENTICATION DISABLED via AUTH_ENABLED=false; "
-            "trusting network boundary for x-api-key endpoints "
-            "(master-key admin endpoints still require MASTER_API_KEY)"
+            "trusting the network boundary"
         )
-    if settings.master_api_key:
-        logger.info("API key management enabled")
-    logger.debug("Rate limiting", enabled=settings.rate_limit_enabled)
 
     # Bash PTC requires `jq` inside the sandbox image. The Dockerfile installs
     # it, but warn if running outside Docker so bash PTC failures aren't a
@@ -282,29 +274,6 @@ app.include_router(exec.router, tags=["exec"])
 app.include_router(programmatic.router, tags=["exec", "programmatic"])
 
 app.include_router(health.router, tags=["health", "monitoring"])
-
-app.include_router(admin.router, prefix="/api/v1", tags=["admin"])
-
-app.include_router(dashboard_metrics.router, prefix="/api/v1", tags=["admin-metrics"])
-
-# Admin Dashboard Frontend
-app.mount(
-    "/admin-dashboard/static",
-    StaticFiles(directory="dashboard/static"),
-    name="dashboard-static",
-)
-
-
-@app.get("/admin-dashboard", tags=["admin"])
-async def get_admin_dashboard():
-    """Serve the admin dashboard frontend."""
-    return FileResponse("dashboard/index.html")
-
-
-@app.get("/admin-dashboard/{rest_of_path:path}", tags=["admin"])
-async def get_admin_dashboard_deep_link(rest_of_path: str):
-    """Handle deep links for the admin dashboard by serving index.html."""
-    return FileResponse("dashboard/index.html")
 
 
 def run_server():

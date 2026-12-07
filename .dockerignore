@@ -5,6 +5,5 @@
 !docker/*.py
 !docker/entrypoint.sh
 !src/
-!dashboard/
 **/__pycache__
 **/*.py[cod]

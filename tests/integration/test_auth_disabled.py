@@ -71,50 +71,12 @@ class TestUserEndpointsWithAuthDisabled:
         assert response.status_code != 401, response.text
 
 
-class TestAdminEndpointsStillRequireMasterKey:
-    def test_admin_keys_without_master_key_rejected(
-        self, client, mock_services, auth_disabled
-    ):
-        """AUTH_ENABLED=false must NOT relax master-key requirement on admin paths."""
-        with patch("src.middleware.security.settings") as ms:
-            ms.auth_enabled = False
-            ms.master_api_key = "master-secret-32chars-aaaaaaaaaa"
-            response = client.get("/api/v1/admin/keys")
-            # No master key => 401 (or 403 depending on the exact code path)
-            assert response.status_code in (401, 403), response.text
+class TestAdminRoutesGone:
+    def test_admin_api_not_served(self, client, auth_disabled):
+        assert client.get("/api/v1/admin/keys").status_code == 404
 
-    def test_admin_keys_with_wrong_master_key_rejected(
-        self, client, mock_services, auth_disabled
-    ):
-        with patch("src.middleware.security.settings") as ms:
-            ms.auth_enabled = False
-            ms.master_api_key = "master-secret-32chars-aaaaaaaaaa"
-            response = client.get(
-                "/api/v1/admin/keys",
-                headers={"x-api-key": "wrong-master-key"},
-            )
-            assert response.status_code in (401, 403), response.text
-
-
-class TestDashboardSkipUnchanged:
-    def test_dashboard_html_loads_without_master_key_when_auth_disabled(
-        self, client, auth_disabled
-    ):
-        """The /admin-dashboard skip-auth path is unchanged; HTML loads."""
-        # Dashboard route returns the HTML shell; no auth required for the shell itself
-        response = client.get("/admin-dashboard/")
-        # Either 200 (HTML served), 404 (route shape), or 405 (method) — but never 401
-        assert response.status_code != 401, response.text
-
-    def test_dashboard_admin_api_still_requires_master_key(
-        self, client, mock_services, auth_disabled
-    ):
-        """Even with AUTH_ENABLED=false, /api/v1/admin/* still locked behind master key."""
-        with patch("src.middleware.security.settings") as ms:
-            ms.auth_enabled = False
-            ms.master_api_key = "master-secret-32chars-aaaaaaaaaa"
-            response = client.get("/api/v1/admin/stats?hours=1")
-            assert response.status_code in (401, 403), response.text
+    def test_dashboard_not_served(self, client, auth_disabled):
+        assert client.get("/admin-dashboard/").status_code == 404
 
 
 class TestAuthEnabledDefaultUnchanged:
