@@ -1,4 +1,22 @@
-# LibreCodeInterpreter
+# librecodeinterpreter-slim
+
+A slim, single-container fork of [usnavy13/LibreCodeInterpreter](https://github.com/usnavy13/LibreCodeInterpreter) for LibreChat: same Code API, Python and bash only, no network in the sandbox.
+
+- **Forked from:** upstream `main` at [`16474a4`](https://github.com/usnavy13/LibreCodeInterpreter/commit/16474a491eb8b871f2e8232e7d3b6b3c71f8b965) (16 May 2026)
+- **Plan:** [project plan](docs/Slim%20Fork%20–%20Project%20Plan.md), [implementation plan](docs/Slim%20Fork%20–%20Implementation%20Plan.md), [todos](docs/todo/)
+
+## Changes from upstream
+
+Licensed under Apache-2.0 like upstream. Changes so far:
+
+- Dependabot and upstream's release workflow removed; Renovate added.
+- CI actions pinned by commit SHA; CI also runs on pushes to `main`.
+
+The rest of this README is upstream's and will be rewritten as the fork diverges.
+
+---
+
+## Upstream README
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
