@@ -82,6 +82,10 @@ class HealthCheckService:
         """Set sandbox pool reference for health checks."""
         self._sandbox_pool = pool
 
+    def sandboxes_failing(self) -> bool:
+        """True when the pool keeps failing to start sandboxes."""
+        return bool(self._sandbox_pool and self._sandbox_pool.failing)
+
     async def check_all_services(
         self, use_cache: bool = True
     ) -> Dict[str, HealthCheckResult]:
@@ -361,7 +365,12 @@ class HealthCheckService:
 
             # Determine status
             status = HealthStatus.HEALTHY
-            if total_available == 0:
+            warming_up = not self._sandbox_pool.warmed_up
+            if self._sandbox_pool.failing:
+                status = HealthStatus.UNHEALTHY  # Sandboxes cannot start
+            elif warming_up:
+                pass  # Still starting the first sandbox: not a problem yet
+            elif total_available == 0:
                 status = HealthStatus.DEGRADED  # Pool is empty
             elif hit_rate < 50 and total_acquisitions > 10:
                 status = HealthStatus.DEGRADED  # Low hit rate
@@ -378,6 +387,8 @@ class HealthCheckService:
 
             details = {
                 "enabled": True,
+                "warming_up": warming_up,
+                "consecutive_warmup_failures": self._sandbox_pool.warmup_failures,
                 "architecture": "stateless",
                 "total_available": total_available,
                 "total_acquisitions": total_acquisitions,
