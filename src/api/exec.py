@@ -28,7 +28,6 @@ from ..dependencies.services import (
     FileServiceDep,
     ExecutionServiceDep,
     StateServiceDep,
-    StateArchivalServiceDep,
 )
 from ..utils.id_generator import generate_request_id
 
@@ -52,7 +51,6 @@ async def execute_code(
     file_service: FileServiceDep,
     execution_service: ExecutionServiceDep,
     state_service: StateServiceDep,
-    state_archival_service: StateArchivalServiceDep,
 ):
     """Execute code with specified language and parameters.
 
@@ -63,8 +61,7 @@ async def execute_code(
     functions defined in one execution are available in subsequent executions
     within the same session, whether the caller supplies `session_id` directly
     or the orchestrator reuses a session through same-user file references or
-    `entity_id` continuity. State is stored in Redis (2 hour TTL) with
-    automatic archival to S3 for long-term storage (configurable TTL).
+    `entity_id` continuity. State is kept in the state store (2 hour TTL).
 
     Returns a streaming response that sends keepalive whitespace before the
     JSON body to prevent client socket timeouts during long operations.
@@ -92,7 +89,6 @@ async def execute_code(
         file_service=file_service,
         execution_service=execution_service,
         state_service=state_service,
-        state_archival_service=state_archival_service,
     )
 
     async def _execute() -> ExecResponse:

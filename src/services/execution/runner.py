@@ -697,7 +697,7 @@ class CodeExecutionRunner:
     ) -> None:
         """Mount files to sandbox workspace.
 
-        Uses streaming (S3 download_file) to transfer files directly to the
+        Copies files from the file store directly to the
         sandbox data directory without loading entire files into memory. This
         avoids blocking the asyncio event loop during large file transfers.
 
@@ -759,7 +759,7 @@ class CodeExecutionRunner:
                             size_mb=round(file_size / 1024 / 1024, 1),
                         )
 
-                    # Stream directly from S3 to sandbox directory (non-blocking)
+                    # Copy from the file store to the sandbox directory (non-blocking)
                     success = await file_service.stream_file_to_path(
                         session_id, file_id, dest_path
                     )

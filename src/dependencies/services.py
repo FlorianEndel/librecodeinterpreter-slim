@@ -11,7 +11,6 @@ import structlog
 # Local application imports
 from ..services import FileService, SessionService, CodeExecutionService
 from ..services.state import StateService
-from ..services.state_archival import StateArchivalService
 from ..services.interfaces import (
     FileServiceInterface,
     SessionServiceInterface,
@@ -49,13 +48,6 @@ def get_file_service() -> FileServiceInterface:
 def get_state_service() -> StateService:
     """Get state service instance for Python session state persistence."""
     return StateService()
-
-
-@lru_cache()
-def get_state_archival_service() -> StateArchivalService:
-    """Get state archival service instance for S3 cold storage."""
-    state_service = get_state_service()
-    return StateArchivalService(state_service=state_service)
 
 
 @lru_cache()
@@ -110,6 +102,3 @@ ExecutionServiceDep = Annotated[
     ExecutionServiceInterface, Depends(get_execution_service)
 ]
 StateServiceDep = Annotated[StateService, Depends(get_state_service)]
-StateArchivalServiceDep = Annotated[
-    StateArchivalService, Depends(get_state_archival_service)
-]

@@ -116,11 +116,11 @@ async def redis_health_check(_: str = Depends(verify_api_key)):
         )
 
 
-@router.get("/health/s3", summary="S3 storage health check")
-async def s3_health_check(_: str = Depends(verify_api_key)):
-    """Check S3 storage connectivity and performance."""
+@router.get("/health/storage", summary="File storage health check")
+async def storage_health_check(_: str = Depends(verify_api_key)):
+    """Check that the file store is writable."""
     try:
-        result = await health_service.check_s3()
+        result = await health_service.check_storage()
 
         if result.status == HealthStatus.UNHEALTHY:
             return JSONResponse(status_code=503, content=result.to_dict())
@@ -128,13 +128,13 @@ async def s3_health_check(_: str = Depends(verify_api_key)):
             return JSONResponse(status_code=200, content=result.to_dict())
 
     except Exception as e:
-        logger.error("S3 health check failed", error=str(e))
+        logger.error("Storage health check failed", error=str(e))
         return JSONResponse(
             status_code=503,
             content={
-                "service": "s3",
+                "service": "storage",
                 "status": "unhealthy",
-                "error": str(e) if settings.api_debug else "S3 check failed",
+                "error": str(e) if settings.api_debug else "Storage check failed",
             },
         )
 

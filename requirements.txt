@@ -16,4 +16,3 @@ python-dateutil==2.9.0.post0
 redis==8.2.0
 fakeredis==2.41.0
 aiosqlite==0.22.1
-boto3==1.44.19

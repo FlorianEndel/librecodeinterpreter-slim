@@ -27,7 +27,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Import grouped configurations
 from .api import APIConfig
-from .s3 import S3Config
 from .security import SecurityConfig
 from .resources import ResourcesConfig
 from .logging import LoggingConfig
@@ -108,13 +107,8 @@ class Settings(BaseSettings):
     # State backend: in-process by default; set REDIS_URL to use a Redis server.
     redis_url: Optional[str] = Field(default=None)
 
-    # S3 Storage Configuration
-    s3_endpoint: str = Field(default="localhost:3900")
-    s3_access_key: Optional[str] = Field(default=None)
-    s3_secret_key: Optional[str] = Field(default=None)
-    s3_secure: bool = Field(default=False)
-    s3_bucket: str = Field(default="code-interpreter-files")
-    s3_region: str = Field(default="garage")
+    # File storage on the local volume
+    file_storage_path: str = Field(default="/data/files")
 
     # Sandbox (nsjail) Configuration
     nsjail_binary: str = Field(
@@ -162,7 +156,7 @@ class Settings(BaseSettings):
     # Session Configuration
     session_ttl_hours: int = Field(default=24, ge=1, le=168)
     session_cleanup_interval_minutes: int = Field(default=60, ge=1, le=1440)
-    enable_orphan_s3_cleanup: bool = Field(default=True)
+    enable_orphan_file_cleanup: bool = Field(default=True)
 
     # Sandbox Pool Configuration
     sandbox_pool_enabled: bool = Field(default=True)
@@ -216,30 +210,7 @@ class Settings(BaseSettings):
         default=100,
         ge=1,
         le=500,
-        description="Max state size (MB, raw bytes) for Redis storage. Larger states go directly to S3 cold storage",
-    )
-
-    # State Archival Configuration - Hybrid Redis + S3 storage
-    state_archive_enabled: bool = Field(
-        default=True, description="Enable archiving inactive states from Redis to S3"
-    )
-    state_archive_after_seconds: int = Field(
-        default=3600,
-        ge=300,
-        le=86400,
-        description="Archive state to S3 after this many seconds of inactivity. Default: 1 hour",
-    )
-    state_archive_ttl_days: int = Field(
-        default=1,
-        ge=1,
-        le=30,
-        description="Keep archived states in S3 for N days. Default: 1 (24 hours)",
-    )
-    state_archive_check_interval_seconds: int = Field(
-        default=300,
-        ge=60,
-        le=3600,
-        description="How often to check for states to archive. Default: 5 minutes",
+        description="Max state size (MB, raw bytes) to persist. Larger states are not kept.",
     )
 
     # Detailed Metrics Configuration
@@ -415,15 +386,6 @@ class Settings(BaseSettings):
         """Parse comma-separated API keys into a list."""
         return [key.strip() for key in v.split(",") if key.strip()] if v else None
 
-    @validator("s3_endpoint")
-    def validate_s3_endpoint(cls, v):
-        """Ensure S3 endpoint doesn't include protocol."""
-        if v.startswith(("http://", "https://")):
-            raise ValueError(
-                "S3 endpoint should not include protocol (use s3_secure instead)"
-            )
-        return v
-
     # ========================================================================
     # GROUPED CONFIG ACCESS (new)
     # ========================================================================
@@ -457,18 +419,6 @@ class Settings(BaseSettings):
         )
 
     @property
-    def s3(self) -> S3Config:
-        """Access S3 storage configuration group."""
-        return S3Config(
-            s3_endpoint=self.s3_endpoint,
-            s3_access_key=self.s3_access_key,
-            s3_secret_key=self.s3_secret_key,
-            s3_secure=self.s3_secure,
-            s3_bucket=self.s3_bucket,
-            s3_region=self.s3_region,
-        )
-
-    @property
     def security(self) -> SecurityConfig:
         """Access security configuration group."""
         return SecurityConfig(
@@ -492,7 +442,7 @@ class Settings(BaseSettings):
             max_filename_length=self.max_filename_length,
             session_ttl_hours=self.session_ttl_hours,
             session_cleanup_interval_minutes=self.session_cleanup_interval_minutes,
-            enable_orphan_s3_cleanup=self.enable_orphan_s3_cleanup,
+            enable_orphan_file_cleanup=self.enable_orphan_file_cleanup,
         )
 
     @property
@@ -560,7 +510,6 @@ __all__ = [
     "settings",
     # Grouped configs
     "APIConfig",
-    "S3Config",
     "SecurityConfig",
     "ResourcesConfig",
     "LoggingConfig",

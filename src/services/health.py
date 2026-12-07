@@ -13,7 +13,6 @@ from typing import Dict, Any, Optional
 # Third-party imports
 import redis.asyncio as redis
 import structlog
-from botocore.exceptions import ClientError
 
 # Local application imports
 from ..config import settings
@@ -74,7 +73,6 @@ class HealthCheckService:
     def __init__(self):
         """Initialize health check service."""
         self._redis_client: Optional[redis.Redis] = None
-        self._s3_client = None
         self._sandbox_pool = None
         self._last_check_time: Optional[datetime] = None
         self._cached_results: Dict[str, HealthCheckResult] = {}
@@ -103,10 +101,10 @@ class HealthCheckService:
         # Run all health checks concurrently
         tasks = [
             self.check_redis(),
-            self.check_s3(),
+            self.check_storage(),
             self.check_nsjail(),
         ]
-        service_names = ["redis", "s3", "nsjail"]
+        service_names = ["redis", "storage", "nsjail"]
 
         # Add sandbox pool check if pool is configured
         if self._sandbox_pool and settings.sandbox_pool_enabled:
@@ -221,115 +219,31 @@ class HealthCheckService:
                 error=str(e),
             )
 
-    async def check_s3(self) -> HealthCheckResult:
-        """Check S3 storage connectivity and performance."""
+    async def check_storage(self) -> HealthCheckResult:
+        """Check that the file store on the volume is writable."""
         start_time = time.time()
-
         try:
-            if not self._s3_client:
-                self._s3_client = settings.s3.make_client()
+            from .storage import LocalStorage
 
-            loop = asyncio.get_event_loop()
-
-            # Check if our bucket exists; create it if not
-            try:
-                await loop.run_in_executor(
-                    None,
-                    lambda: self._s3_client.head_bucket(Bucket=settings.s3_bucket),
-                )
-                bucket_exists = True
-            except ClientError:
-                bucket_exists = False
-                await loop.run_in_executor(
-                    None,
-                    lambda: self._s3_client.create_bucket(Bucket=settings.s3_bucket),
-                )
-                logger.info(f"Created missing bucket: {settings.s3_bucket}")
-
-            # Test read/write operations
-            test_object = f"health_check/test_{int(time.time())}.txt"
-            test_content = b"health check test content"
-
-            from io import BytesIO
-
-            test_data = BytesIO(test_content)
-
-            await loop.run_in_executor(
-                None,
-                lambda: self._s3_client.put_object(
-                    Bucket=settings.s3_bucket,
-                    Key=test_object,
-                    Body=test_data,
-                    ContentLength=len(test_content),
-                ),
-            )
-
-            response = await loop.run_in_executor(
-                None,
-                lambda: self._s3_client.get_object(
-                    Bucket=settings.s3_bucket, Key=test_object
-                ),
-            )
-
-            downloaded_content = response["Body"].read()
-
-            await loop.run_in_executor(
-                None,
-                lambda: self._s3_client.delete_object(
-                    Bucket=settings.s3_bucket, Key=test_object
-                ),
-            )
-
-            if downloaded_content != test_content:
-                raise Exception("S3 read/write test failed")
-
-            response_time = (time.time() - start_time) * 1000
-
-            status = HealthStatus.HEALTHY
-            if response_time > 2000:
-                status = HealthStatus.DEGRADED
-
-            details = {
-                "endpoint": settings.s3_endpoint,
-                "bucket": settings.s3_bucket,
-                "bucket_exists": bucket_exists,
-                "secure": settings.s3_secure,
-            }
-
+            storage = LocalStorage(settings.file_storage_path)
+            key = f"health/check-{int(start_time * 1000)}"
+            await storage.put(key, b"ok")
+            ok = await storage.get(key) == b"ok"
+            await storage.delete(key)
+            if not ok:
+                raise OSError("read/write test failed")
             return HealthCheckResult(
-                service="s3",
-                status=status,
-                response_time_ms=response_time,
-                details=details,
+                service="storage",
+                status=HealthStatus.HEALTHY,
+                response_time_ms=(time.time() - start_time) * 1000,
+                details={"path": settings.file_storage_path},
             )
-
-        except ClientError as e:
-            response_time = (time.time() - start_time) * 1000
-            logger.error(
-                "S3 health check failed",
-                error=str(e),
-                response_time_ms=response_time,
-            )
-
-            return HealthCheckResult(
-                service="s3",
-                status=HealthStatus.UNHEALTHY,
-                response_time_ms=response_time,
-                error=str(e),
-            )
-
         except Exception as e:
-            response_time = (time.time() - start_time) * 1000
-            logger.error(
-                "S3 health check failed",
-                error=str(e),
-                response_time_ms=response_time,
-            )
-
+            logger.error("Storage health check failed", error=str(e))
             return HealthCheckResult(
-                service="s3",
+                service="storage",
                 status=HealthStatus.UNHEALTHY,
-                response_time_ms=response_time,
+                response_time_ms=(time.time() - start_time) * 1000,
                 error=str(e),
             )
 

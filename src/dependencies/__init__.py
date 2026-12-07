@@ -8,7 +8,6 @@ from .services import (
     get_file_service,
     get_session_service,
     get_state_service,
-    get_state_archival_service,
     FileServiceDep,
     SessionServiceDep,
 )
@@ -19,7 +18,6 @@ __all__ = [
     "get_file_service",
     "get_session_service",
     "get_state_service",
-    "get_state_archival_service",
     "FileServiceDep",
     "SessionServiceDep",
 ]

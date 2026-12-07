@@ -1,65 +1,34 @@
-"""File management service with S3-compatible storage integration."""
+"""File management: content on the local volume, metadata in the state store."""
 
 # Standard library imports
-import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Tuple, Dict, Any
 
 # Third-party imports
-import redis.asyncio as redis
 import structlog
-from botocore.exceptions import ClientError
 
 # Local application imports
 from .interfaces import FileServiceInterface
 from ..config import settings
 from ..core.pool import redis_pool
-from ..models import FileInfo, FileUploadRequest
+from .storage import LocalStorage
+from ..models import FileInfo
 from ..utils.id_generator import generate_file_id
 
 logger = structlog.get_logger()
 
 
 class FileService(FileServiceInterface):
-    """File management service with S3 storage and Redis metadata."""
+    """File content on the local volume, metadata in the shared state store."""
 
     def __init__(self):
-        """Initialize the file service with S3 and Redis clients."""
-        self.s3_client = settings.s3.make_client()
-
+        self.storage = LocalStorage(settings.file_storage_path)
         self.redis_client = redis_pool.get_client()
-
-        self.bucket_name = settings.s3_bucket
-
-    async def _ensure_bucket_exists(self) -> None:
-        """Ensure the S3 bucket exists."""
-        try:
-            loop = asyncio.get_event_loop()
-            try:
-                await loop.run_in_executor(
-                    None,
-                    lambda: self.s3_client.head_bucket(Bucket=self.bucket_name),
-                )
-            except ClientError as e:
-                if e.response["Error"]["Code"] in ("404", "NoSuchBucket"):
-                    await loop.run_in_executor(
-                        None,
-                        lambda: self.s3_client.create_bucket(Bucket=self.bucket_name),
-                    )
-                    logger.info("Created S3 bucket", bucket=self.bucket_name)
-                else:
-                    raise
-
-        except ClientError as e:
-            logger.error(
-                "Failed to ensure bucket exists", error=str(e), bucket=self.bucket_name
-            )
-            raise
 
     def _get_file_key(
         self, session_id: str, file_id: str, file_type: str = "uploads"
     ) -> str:
-        """Generate S3 object key for a file."""
+        """Storage key for a file."""
         return f"sessions/{session_id}/{file_type}/{file_id}"
 
     def get_file_metadata_key(self, session_id: str, file_id: str) -> str:
@@ -104,14 +73,8 @@ class FileService(FileServiceInterface):
         return bool(await self.redis_client.smembers(links_key))
 
     async def _delete_object(self, object_key: str) -> None:
-        """Delete a backing object from S3."""
-        loop = asyncio.get_event_loop()
-        await loop.run_in_executor(
-            None,
-            lambda: self.s3_client.delete_object(
-                Bucket=self.bucket_name, Key=object_key
-            ),
-        )
+        """Delete a stored file's content."""
+        await self.storage.delete(object_key)
 
     async def _find_linked_file(
         self, target_session_id: str, source_session_id: str, source_file_id: str
@@ -246,108 +209,6 @@ class FileService(FileServiceInterface):
 
         return None
 
-    async def upload_file(
-        self, session_id: str, request: FileUploadRequest
-    ) -> Tuple[str, str]:
-        """Generate upload URL for a file. Returns (file_id, upload_url)."""
-        await self._ensure_bucket_exists()
-
-        # Generate unique file ID
-        file_id = generate_file_id()
-
-        # Generate S3 object key
-        object_key = self._get_file_key(session_id, file_id)
-
-        try:
-            # Generate presigned upload URL (expires in 1 hour)
-            loop = asyncio.get_event_loop()
-            upload_url = await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.generate_presigned_url(
-                    "put_object",
-                    Params={"Bucket": self.bucket_name, "Key": object_key},
-                    ExpiresIn=3600,
-                ),
-            )
-
-            # Store initial metadata
-            metadata = {
-                "file_id": file_id,
-                "filename": request.filename,
-                "content_type": request.content_type or "application/octet-stream",
-                "object_key": object_key,
-                "session_id": session_id,
-                "created_at": datetime.utcnow().isoformat(),
-                "size": 0,  # Will be updated when upload is confirmed
-                "path": f"/{request.filename}",
-            }
-
-            await self._store_file_metadata(session_id, file_id, metadata)
-
-            logger.debug(
-                "Generated file upload URL",
-                session_id=session_id,
-                file_id=file_id,
-                filename=request.filename,
-            )
-
-            return file_id, upload_url
-
-        except ClientError as e:
-            logger.error(
-                "Failed to generate upload URL", error=str(e), session_id=session_id
-            )
-            raise
-
-    async def confirm_upload(self, session_id: str, file_id: str) -> FileInfo:
-        """Confirm file upload completion and return file info."""
-        metadata = await self.get_file_metadata(session_id, file_id)
-        if not metadata:
-            raise ValueError(f"File {file_id} not found in session {session_id}")
-
-        object_key = metadata["object_key"]
-
-        try:
-            # Get object info to confirm upload and get size
-            loop = asyncio.get_event_loop()
-            head = await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.head_object(
-                    Bucket=self.bucket_name, Key=object_key
-                ),
-            )
-
-            file_size = head["ContentLength"]
-
-            # Update metadata with actual file size
-            metadata["size"] = file_size
-            await self._store_file_metadata(session_id, file_id, metadata)
-
-            logger.debug(
-                "Confirmed file upload",
-                session_id=session_id,
-                file_id=file_id,
-                size=file_size,
-            )
-
-            return FileInfo(
-                file_id=file_id,
-                filename=metadata["filename"],
-                size=file_size,
-                content_type=metadata["content_type"],
-                created_at=metadata["created_at"],
-                path=metadata["path"],
-            )
-
-        except ClientError as e:
-            logger.error(
-                "Failed to confirm upload",
-                error=str(e),
-                session_id=session_id,
-                file_id=file_id,
-            )
-            raise
-
     async def get_file_info(self, session_id: str, file_id: str) -> Optional[FileInfo]:
         """Get file information."""
         metadata = await self.get_file_metadata(session_id, file_id)
@@ -452,37 +313,6 @@ class FileService(FileServiceInterface):
             original_filename=metadata.get("original_filename"),
         )
 
-    async def download_file(self, session_id: str, file_id: str) -> Optional[str]:
-        """Generate download URL for a file."""
-        metadata = await self.get_file_metadata(session_id, file_id)
-        if not metadata:
-            return None
-
-        object_key = metadata["object_key"]
-
-        try:
-            # Generate presigned download URL (expires in 1 hour)
-            loop = asyncio.get_event_loop()
-            download_url = await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.generate_presigned_url(
-                    "get_object",
-                    Params={"Bucket": self.bucket_name, "Key": object_key},
-                    ExpiresIn=3600,
-                ),
-            )
-
-            return download_url
-
-        except ClientError as e:
-            logger.error(
-                "Failed to generate download URL",
-                error=str(e),
-                session_id=session_id,
-                file_id=file_id,
-            )
-            return None
-
     async def delete_file(self, session_id: str, file_id: str) -> bool:
         """Delete a file from the session."""
         metadata = await self.get_file_metadata(session_id, file_id)
@@ -519,7 +349,7 @@ class FileService(FileServiceInterface):
                         source_file_id=metadata["source_file_id"],
                         object_key=metadata["object_key"],
                     )
-                except ClientError as e:
+                except (OSError, ValueError) as e:
                     logger.warning(
                         "Failed to delete orphaned shared object",
                         source_session_id=metadata["source_session_id"],
@@ -549,7 +379,7 @@ class FileService(FileServiceInterface):
             logger.debug("Deleted file", session_id=session_id, file_id=file_id)
             return True
 
-        except ClientError as e:
+        except (OSError, ValueError) as e:
             logger.error(
                 "Failed to delete file",
                 error=str(e),
@@ -575,36 +405,13 @@ class FileService(FileServiceInterface):
             # If no files were tracked in Redis, fall back to prefix-based deletion
             if deleted_count == 0:
                 try:
-                    loop = asyncio.get_event_loop()
-                    prefixes = [
-                        f"sessions/{session_id}/uploads/",
-                        f"sessions/{session_id}/outputs/",
-                    ]
-                    for prefix in prefixes:
-
-                        def _list_prefix(p: str = prefix) -> list:
-                            return list(
-                                self.s3_client.get_paginator("list_objects_v2")
-                                .paginate(Bucket=self.bucket_name, Prefix=p)
-                                .search("Contents[]")
-                            )
-
-                        objects = await loop.run_in_executor(None, _list_prefix)
-                        for entry in objects:
-                            if entry is None:
-                                continue
-                            key = entry["Key"]
-
-                            def _delete(k: str = key) -> None:
-                                self.s3_client.delete_object(
-                                    Bucket=self.bucket_name, Key=k
-                                )
-
-                            await loop.run_in_executor(None, _delete)
-                            deleted_count += 1
+                    for kind in ("uploads", "outputs"):
+                        deleted_count += await self.storage.delete_prefix(
+                            f"sessions/{session_id}/{kind}/"
+                        )
                 except Exception as e:
                     logger.error(
-                        "Prefix-based S3 cleanup failed",
+                        "Prefix-based file cleanup failed",
                         session_id=session_id,
                         error=str(e),
                     )
@@ -638,8 +445,6 @@ class FileService(FileServiceInterface):
         Returns:
             The generated file_id
         """
-        await self._ensure_bucket_exists()
-
         # Generate unique file ID for output file
         file_id = generate_file_id()
 
@@ -647,20 +452,7 @@ class FileService(FileServiceInterface):
         object_key = self._get_file_key(session_id, file_id, "outputs")
 
         try:
-            import io
-
-            content_stream = io.BytesIO(content)
-
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.put_object(
-                    Bucket=self.bucket_name,
-                    Key=object_key,
-                    Body=content_stream,
-                    ContentLength=len(content),
-                ),
-            )
+            await self.storage.put(object_key, content)
 
             now = datetime.utcnow()
 
@@ -688,7 +480,7 @@ class FileService(FileServiceInterface):
 
             return file_id
 
-        except ClientError as e:
+        except (OSError, ValueError) as e:
             logger.error(
                 "Failed to store output file",
                 error=str(e),
@@ -706,18 +498,9 @@ class FileService(FileServiceInterface):
         object_key = metadata["object_key"]
 
         try:
-            loop = asyncio.get_event_loop()
+            return await self.storage.get(object_key)
 
-            def _download():
-                response = self.s3_client.get_object(
-                    Bucket=self.bucket_name, Key=object_key
-                )
-                return response["Body"].read()
-
-            content = await loop.run_in_executor(None, _download)
-            return content
-
-        except ClientError as e:
+        except (OSError, ValueError) as e:
             logger.error(
                 "Failed to get file content",
                 error=str(e),
@@ -729,11 +512,7 @@ class FileService(FileServiceInterface):
     async def stream_file_to_path(
         self, session_id: str, file_id: str, dest_path: str
     ) -> bool:
-        """Stream file content from S3 directly to a local file path.
-
-        Uses boto3's download_file for efficient disk-to-disk transfer
-        without loading the entire file into memory. Runs in a thread
-        pool executor to avoid blocking the async event loop.
+        """Copy a stored file to a local path without loading it into memory.
 
         Args:
             session_id: Session identifier
@@ -750,15 +529,9 @@ class FileService(FileServiceInterface):
         object_key = metadata["object_key"]
 
         try:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.download_file(
-                    self.bucket_name, object_key, dest_path
-                ),
-            )
+            await self.storage.copy_to(object_key, dest_path)
             return True
-        except ClientError as e:
+        except (OSError, ValueError) as e:
             logger.error(
                 "Failed to stream file to path",
                 error=str(e),
@@ -792,30 +565,13 @@ class FileService(FileServiceInterface):
         Returns:
             The generated file_id
         """
-        await self._ensure_bucket_exists()
-
         # Generate unique file ID
         file_id = generate_file_id()
 
-        # Generate S3 object key
         object_key = self._get_file_key(session_id, file_id, "uploads")
 
         try:
-            from io import BytesIO
-
-            content_stream = BytesIO(content)
-
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.put_object(
-                    Bucket=self.bucket_name,
-                    Key=object_key,
-                    Body=content_stream,
-                    ContentLength=len(content),
-                    ContentType=content_type or "application/octet-stream",
-                ),
-            )
+            await self.storage.put(object_key, content)
 
             # Store metadata
             metadata = {
@@ -845,7 +601,7 @@ class FileService(FileServiceInterface):
 
             return file_id
 
-        except ClientError as e:
+        except (OSError, ValueError) as e:
             logger.error(
                 "Failed to store uploaded file",
                 error=str(e),
@@ -855,7 +611,7 @@ class FileService(FileServiceInterface):
             raise
 
     async def cleanup_orphan_objects(self, batch_limit: int = 1000) -> int:
-        """Delete S3 objects under sessions/ whose sessions are not active in Redis.
+        """Delete stored files under sessions/ whose sessions are not active in Redis.
 
         Safety guards:
         - Skip if the session index is empty (avoid mass-deletes on cold start).
@@ -869,20 +625,10 @@ class FileService(FileServiceInterface):
             active_session_ids = active_session_ids or set()
 
             if not active_session_ids:
-                logger.debug("Skipping orphan S3 cleanup: empty sessions index")
+                logger.debug("Skipping orphan file cleanup: empty sessions index")
                 return 0
 
-            loop = asyncio.get_event_loop()
-
-            # List all objects under the sessions/ prefix using paginator
-            objects = await loop.run_in_executor(
-                None,
-                lambda: list(
-                    self.s3_client.get_paginator("list_objects_v2")
-                    .paginate(Bucket=self.bucket_name, Prefix="sessions/")
-                    .search("Contents[]")
-                ),
-            )
+            objects = await self.storage.list("sessions/")
             deleted_count = 0
 
             # Cache existence checks to minimize Redis round-trips
@@ -891,17 +637,11 @@ class FileService(FileServiceInterface):
             # Determine age cutoff based on TTL
             ttl_minutes = settings.get_session_ttl_minutes()
             ttl_seconds = ttl_minutes * 60
-            now_ts = datetime.utcnow().timestamp()
+            now_ts = datetime.now(timezone.utc).timestamp()
 
-            for entry in objects:
-                if entry is None:
-                    continue
+            for object_key, last_modified in objects:
                 if deleted_count >= batch_limit:
                     break
-
-                object_key = entry.get("Key")
-                if not object_key:
-                    continue
 
                 parts = object_key.split("/")
                 if len(parts) < 3 or parts[0] != "sessions":
@@ -909,25 +649,7 @@ class FileService(FileServiceInterface):
 
                 object_session_id = parts[1]
 
-                try:
-                    last_modified = entry.get("LastModified")
-                    if last_modified is None:
-                        continue
-                    obj_ts = (
-                        last_modified.timestamp()
-                        if hasattr(last_modified, "timestamp")
-                        else None
-                    )
-                    if obj_ts is None:
-                        continue
-                    if (now_ts - obj_ts) < ttl_seconds:
-                        continue
-                except Exception as e:
-                    logger.debug(
-                        "Could not evaluate object age for orphan cleanup",
-                        object_key=object_key,
-                        error=str(e),
-                    )
+                if (now_ts - last_modified.timestamp()) < ttl_seconds:
                     continue
 
                 if object_session_id in active_session_ids:
@@ -957,28 +679,24 @@ class FileService(FileServiceInterface):
                     continue
 
                 try:
-
-                    def _delete_orphan(k: str = object_key) -> None:
-                        self.s3_client.delete_object(Bucket=self.bucket_name, Key=k)
-
-                    await loop.run_in_executor(None, _delete_orphan)
+                    await self.storage.delete(object_key)
                     deleted_count += 1
                 except Exception as e:
                     logger.error(
-                        "Failed to delete orphan S3 object",
+                        "Failed to delete orphan stored file",
                         object_key=object_key,
                         error=str(e),
                     )
 
             if deleted_count > 0:
-                logger.info("Deleted orphan S3 objects", deleted_count=deleted_count)
+                logger.info("Deleted orphan stored files", deleted_count=deleted_count)
             else:
-                logger.debug("No orphan S3 objects found")
+                logger.debug("No orphan stored files found")
 
             return deleted_count
 
         except Exception as e:
-            logger.error("Orphan S3 objects cleanup failed", error=str(e))
+            logger.error("Orphan stored files cleanup failed", error=str(e))
             return 0
 
     async def update_file_content(
@@ -989,7 +707,7 @@ class FileService(FileServiceInterface):
     ) -> bool:
         """Update the content of an existing file.
 
-        Overwrites the S3 object and updates metadata. Used to persist
+        Overwrites the stored file and updates metadata. Used to persist
         in-place edits to mounted files after execution.
 
         Args:
@@ -1028,22 +746,7 @@ class FileService(FileServiceInterface):
                 )
                 return False
 
-            import io
-
-            loop = asyncio.get_event_loop()
-            content_stream = io.BytesIO(content)
-            content_type = metadata.get("content_type", "application/octet-stream")
-
-            await loop.run_in_executor(
-                None,
-                lambda: self.s3_client.put_object(
-                    Bucket=self.bucket_name,
-                    Key=object_key,
-                    Body=content_stream,
-                    ContentLength=len(content),
-                    ContentType=content_type,
-                ),
-            )
+            await self.storage.put(object_key, content)
 
             # Update metadata
             updates = {
@@ -1071,9 +774,4 @@ class FileService(FileServiceInterface):
             return False
 
     async def close(self) -> None:
-        """Close service connections."""
-        try:
-            await self.redis_client.close()
-            logger.info("Closed file service connections")
-        except Exception as e:
-            logger.error("Error closing file service connections", error=str(e))
+        """Nothing to close: the state client is shared and closed by its pool."""

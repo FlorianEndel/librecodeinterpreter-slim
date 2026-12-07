@@ -2,7 +2,7 @@
 
 # Standard library imports
 from abc import ABC, abstractmethod
-from typing import List, Optional, Dict, Any, Tuple
+from typing import List, Optional, Dict, Any
 
 # Local application imports
 from ..models import (
@@ -11,7 +11,6 @@ from ..models import (
     CodeExecution,
     ExecuteCodeRequest,
     FileInfo,
-    FileUploadRequest,
 )
 
 
@@ -91,18 +90,6 @@ class FileServiceInterface(ABC):
         pass
 
     @abstractmethod
-    async def upload_file(
-        self, session_id: str, request: FileUploadRequest
-    ) -> Tuple[str, str]:
-        """Generate upload URL for a file. Returns (file_id, upload_url)."""
-        pass
-
-    @abstractmethod
-    async def confirm_upload(self, session_id: str, file_id: str) -> FileInfo:
-        """Confirm file upload completion and return file info."""
-        pass
-
-    @abstractmethod
     async def get_file_info(self, session_id: str, file_id: str) -> Optional[FileInfo]:
         """Get file information."""
         pass
@@ -110,11 +97,6 @@ class FileServiceInterface(ABC):
     @abstractmethod
     async def list_files(self, session_id: str) -> List[FileInfo]:
         """List all files in a session."""
-        pass
-
-    @abstractmethod
-    async def download_file(self, session_id: str, file_id: str) -> Optional[str]:
-        """Generate download URL for a file."""
         pass
 
     @abstractmethod

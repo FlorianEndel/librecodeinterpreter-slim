@@ -1,4 +1,5 @@
 import os
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -10,12 +11,7 @@ import redis.asyncio as redis
 # These match the docker-compose infrastructure settings
 # Use setdefault to allow environment variables to override defaults
 os.environ.setdefault("API_KEY", "test-api-key-for-testing-12345")
-os.environ.setdefault("REDIS_HOST", "localhost")
-os.environ.setdefault("REDIS_PORT", "6379")
-os.environ.setdefault("S3_ENDPOINT", "localhost:3900")
-os.environ.setdefault("S3_ACCESS_KEY", "GKminioadmin0000")
-os.environ.setdefault("S3_SECRET_KEY", "minioadminsecret")
-os.environ.setdefault("S3_SECURE", "false")
+os.environ.setdefault("FILE_STORAGE_PATH", tempfile.mkdtemp(prefix="lci-test-files-"))
 
 from src.services.session import SessionService
 from src.services.execution import CodeExecutionService
@@ -42,24 +38,6 @@ def mock_redis():
     mock_client.ping = AsyncMock(return_value=True)
     mock_client.close = AsyncMock()
     mock_client.scan_iter = AsyncMock(return_value=iter([]))
-
-    return mock_client
-
-
-@pytest.fixture
-def mock_s3_client():
-    """Mock S3 client for testing."""
-    mock_client = MagicMock()
-
-    mock_client.head_bucket.return_value = {}
-    mock_client.create_bucket.return_value = {}
-    mock_client.generate_presigned_url.return_value = "https://example.com/presigned"
-    mock_client.head_object.return_value = {"ContentLength": 1024}
-    mock_client.put_object.return_value = {}
-    mock_client.get_object.return_value = {
-        "Body": MagicMock(read=MagicMock(return_value=b""))
-    }
-    mock_client.delete_object.return_value = {}
 
     return mock_client
 
@@ -115,11 +93,9 @@ def execution_service(mock_sandbox_manager):
 
 
 @pytest.fixture
-def file_service(mock_s3_client, mock_redis):
-    """Create FileService instance with mocked dependencies."""
-    with patch(
-        "src.config.s3.S3Config.make_client", return_value=mock_s3_client
-    ), patch("src.services.file.redis_pool.get_client", return_value=mock_redis):
+def file_service(mock_redis):
+    """Create FileService instance with a mocked state client."""
+    with patch("src.services.file.redis_pool.get_client", return_value=mock_redis):
         service = FileService()
         yield service
 
@@ -131,12 +107,6 @@ def mock_settings():
         mock_settings.redis_url = None
         mock_settings.session_ttl_hours = 24
         mock_settings.session_cleanup_interval_minutes = 60
-        mock_settings.s3_endpoint = "localhost:3900"
-        mock_settings.s3_access_key = "test_key"
-        mock_settings.s3_secret_key = "test_secret"
-        mock_settings.s3_secure = False
-        mock_settings.s3_bucket = "test-bucket"
-        mock_settings.s3_region = "garage"
         mock_settings.api_key = "test-api-key-12345"
         mock_settings.max_execution_time = 30
         mock_settings.max_file_size_mb = 10

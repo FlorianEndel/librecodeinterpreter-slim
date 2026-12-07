@@ -1,4 +1,4 @@
-"""Event-driven cleanup scheduler with state archival.
+"""Event-driven cleanup scheduler.
 
 This module provides event-driven cleanup that schedules container and resource
 cleanup shortly after execution completes, rather than relying solely on polling.
@@ -7,16 +7,14 @@ Note: With the simplified pool (no session tracking), containers are destroyed
 immediately after execution by the orchestrator. This scheduler handles:
 - File cleanup when sessions are explicitly deleted
 - Legacy cleanup for non-pooled containers
-- Periodic state archival from Redis to S3
 """
 
 import asyncio
-from typing import Dict, Set, Optional
+from typing import Dict, Set
 
 import structlog
 
 from ..core.events import event_bus, ExecutionCompleted, SessionDeleted
-from ..config import settings
 
 logger = structlog.get_logger(__name__)
 
@@ -27,7 +25,6 @@ class CleanupScheduler:
     With the simplified container pool architecture:
     - Containers are destroyed immediately after execution (no TTL tracking)
     - This scheduler handles file cleanup and session-level resource cleanup
-    - Periodic state archival from Redis to S3
     """
 
     def __init__(self, delay_seconds: int = 5):
@@ -41,18 +38,13 @@ class CleanupScheduler:
         self._cleaned_sessions: Set[str] = set()
         self._execution_service = None
         self._file_service = None
-        self._state_archival_service = None
-        self._archival_task: Optional[asyncio.Task] = None
         self._lock = asyncio.Lock()
         self._started = False
 
-    def set_services(
-        self, execution_service, file_service, state_archival_service=None
-    ):
+    def set_services(self, execution_service, file_service):
         """Set service references for cleanup operations."""
         self._execution_service = execution_service
         self._file_service = file_service
-        self._state_archival_service = state_archival_service
 
     def set_sandbox_pool(self, pool):
         """Set sandbox pool reference.
@@ -65,21 +57,13 @@ class CleanupScheduler:
         )
 
     def start(self):
-        """Start listening for events and archival task."""
+        """Start listening for events."""
         if self._started:
             return
 
         # Register event handlers
         event_bus.register_handler(ExecutionCompleted, self._on_execution_completed)
         event_bus.register_handler(SessionDeleted, self._on_session_deleted)
-
-        # Start archival background task if enabled
-        if settings.state_archive_enabled and self._state_archival_service:
-            self._archival_task = asyncio.create_task(self._archival_loop())
-            logger.info(
-                "State archival task started",
-                interval_seconds=settings.state_archive_check_interval_seconds,
-            )
 
         self._started = True
         logger.info("Cleanup scheduler started", delay_seconds=self.delay_seconds)
@@ -92,11 +76,6 @@ class CleanupScheduler:
         # Unregister handlers
         event_bus.unregister_handler(ExecutionCompleted, self._on_execution_completed)
         event_bus.unregister_handler(SessionDeleted, self._on_session_deleted)
-
-        # Cancel archival task
-        if self._archival_task:
-            self._archival_task.cancel()
-            self._archival_task = None
 
         # Cancel pending cleanups
         for session_id, task in self._pending_cleanups.items():
@@ -176,51 +155,6 @@ class CleanupScheduler:
     def pending_count(self) -> int:
         """Number of pending cleanup operations."""
         return len(self._pending_cleanups)
-
-    async def _archival_loop(self):
-        """Background loop for archiving inactive states to S3."""
-        interval = settings.state_archive_check_interval_seconds
-
-        while True:
-            try:
-                await asyncio.sleep(interval)
-
-                if not self._state_archival_service:
-                    continue
-
-                # Archive inactive states
-                result = await self._state_archival_service.archive_inactive_states()
-                if result.get("archived", 0) > 0 or result.get("failed", 0) > 0:
-                    logger.info(
-                        "State archival cycle completed",
-                        archived=result.get("archived", 0),
-                        failed=result.get("failed", 0),
-                    )
-
-                # Cleanup expired archives periodically (less frequent)
-                # Only run cleanup every 6 intervals
-                if hasattr(self, "_archival_cleanup_counter"):
-                    self._archival_cleanup_counter += 1
-                else:
-                    self._archival_cleanup_counter = 0
-
-                if self._archival_cleanup_counter >= 6:
-                    self._archival_cleanup_counter = 0
-                    cleanup_result = (
-                        await self._state_archival_service.cleanup_expired_archives()
-                    )
-                    if cleanup_result.get("deleted", 0) > 0:
-                        logger.info(
-                            "Expired archive cleanup completed",
-                            deleted=cleanup_result.get("deleted", 0),
-                        )
-
-            except asyncio.CancelledError:
-                logger.debug("State archival loop cancelled")
-                break
-            except Exception as e:
-                logger.error("Error in state archival loop", error=str(e))
-                await asyncio.sleep(60)  # Wait before retrying
 
 
 # Global cleanup scheduler instance
