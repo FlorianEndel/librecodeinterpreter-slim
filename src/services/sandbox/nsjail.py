@@ -4,6 +4,7 @@ SandboxInfo is the handle for a running sandbox. NsjailConfig builds
 the CLI arguments for invoking nsjail.
 """
 
+import shlex
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +14,48 @@ import structlog
 
 from ...config import settings
 from ...config.languages import get_user_id_for_language
+
+# Paths hidden from sandboxed code behind an empty 1 KB tmpfs: other
+# sessions' sandboxes, stored files and state (/data), the API source and
+# config (/app), the API's virtualenv and logs.
+HIDDEN_PATHS = (
+    "/var/lib/code-interpreter/sandboxes",
+    "/data",
+    "/app",
+    "/opt/venv",
+    "/var/log",
+)
+
+# Writable scratch paths: fresh tmpfs per execution, noexec/nosuid/nodev.
+SCRATCH_PATHS = ("/var/tmp", "/run/lock")
+
+SANDBOX_PYTHON = "/opt/sandbox-venv/bin/python3"
+SANDBOX_PATH = "/opt/sandbox-venv/bin:/usr/local/bin:/usr/bin:/bin"
+
+
+def build_mount_wrapper(data_dir: str, nsjail_args: List[str], mask_proc: bool) -> str:
+    """Shell command run under `unshare --mount` that prepares the sandbox's
+    view of the filesystem and then execs nsjail.
+
+    /mnt/data is bound to the session's sandbox dir first, then sensitive
+    paths are hidden, /proc is masked (unless the language needs it) and
+    /tmp plus other scratch paths become fresh noexec tmpfs mounts.
+    """
+    noexec = "noexec,nosuid,nodev"
+    steps = [f"mount --bind {shlex.quote(data_dir)} /mnt/data"]
+    steps += [f"mount -t tmpfs -o size=1k,ro tmpfs {p}" for p in HIDDEN_PATHS]
+    if mask_proc:
+        steps.append("mount --bind /var/lib/code-interpreter/empty_proc /proc")
+    tmp_mb = settings.sandbox_tmpfs_size_mb
+    steps.append(f"mount -t tmpfs -o {noexec},size={tmp_mb}m,mode=1777 tmpfs /tmp")
+    steps += [
+        f"mount -t tmpfs -o {noexec},size=1m,mode=1777 tmpfs {p}" for p in SCRATCH_PATHS
+    ]
+    nsjail_cmd = " ".join(
+        shlex.quote(str(a)) for a in [settings.nsjail_binary, *nsjail_args]
+    )
+    return " && ".join(steps + [f"exec {nsjail_cmd}"])
+
 
 logger = structlog.get_logger(__name__)
 
@@ -55,53 +98,6 @@ class NsjailConfig:
     the corresponding nsjail command-line flags.
     """
 
-    # Per-language read-only bind mounts for runtime paths
-    _LANGUAGE_BIND_MOUNTS: Dict[str, List[str]] = {
-        "py": [
-            "/usr/local/lib/python3",
-            "/usr/local/bin/python3",
-            "/usr/local/bin/python",
-        ],
-        "js": [
-            "/usr/local/bin/node",
-            "/usr/local/lib/node_modules",
-        ],
-        "ts": [
-            "/usr/local/bin/node",
-            "/usr/local/bin/tsc",
-            "/usr/local/lib/node_modules",
-        ],
-        "go": [
-            "/usr/local/go",
-        ],
-        "java": [
-            "/opt/java",
-            "/usr/lib/jvm",
-        ],
-        "c": [],
-        "cpp": [],
-        "php": [
-            "/usr/local/etc/php",
-            "/usr/local/bin/php",
-            "/usr/local/lib/php",
-        ],
-        "rs": [
-            "/usr/local/cargo",
-            "/usr/local/rustup",
-        ],
-        "r": [
-            "/usr/local/lib/R",
-            "/usr/lib/R",
-        ],
-        "f90": [],
-        "d": [
-            "/usr/lib/ldc",
-            "/usr/bin/ldc2",
-            "/usr/bin/ldmd2",
-        ],
-        "bash": [],
-    }
-
     def __init__(self):
         pass
 
@@ -111,7 +107,6 @@ class NsjailConfig:
         command: List[str],
         language: str,
         timeout: int = None,
-        network: bool = False,
         repl_mode: bool = False,
         env: Optional[Dict[str, str]] = None,
     ) -> List[str]:
@@ -122,7 +117,6 @@ class NsjailConfig:
             command: Command and arguments to execute inside the sandbox
             language: Programming language code
             timeout: Execution timeout in seconds
-            network: Whether to allow network access
             repl_mode: Whether this is a REPL session (affects timeout)
             env: Environment variables to set inside the sandbox
 
@@ -134,7 +128,6 @@ class NsjailConfig:
 
         normalized_lang = language.lower().strip()
         user_id = get_user_id_for_language(normalized_lang)
-        tmpfs_size_mb = settings.sandbox_tmpfs_size_mb
 
         args: List[str] = []
 
@@ -176,16 +169,12 @@ class NsjailConfig:
         # - User namespace disabled: avoids /proc/self/gid_map write errors
         #   in the containerized environment. Security is still enforced by
         #   PID/mount/net/IPC/UTS namespaces and capability dropping.
-        # - Network namespace enabled by default (disables network access).
+        # - Network namespace always enabled (no network access).
         # - Mount namespace uses --no_pivotroot with --chroot / since
         #   pivot_root fails in nested container environments.
         args.append("--disable_clone_newuser")
-        if not network:
-            # Network isolation: new net namespace with no interfaces
-            args.append("--iface_no_lo")
-        else:
-            # Allow network: skip creating a new network namespace
-            args.append("--disable_clone_newnet")
+        # Network isolation: new net namespace with no interfaces, always.
+        args.append("--iface_no_lo")
 
         # Mount namespace: disabled for nsjail itself. The executor wraps nsjail
         # in `unshare --mount` + `mount --bind` to map sandbox_dir to /mnt/data.

@@ -9,7 +9,6 @@ import json
 import math
 import os
 import re
-import shlex
 import signal
 import time
 import uuid
@@ -29,7 +28,7 @@ from ..models.programmatic import (
 )
 from .interfaces import FileServiceInterface
 from .sandbox.manager import SandboxManager
-from .sandbox.nsjail import NsjailConfig, SandboxInfo
+from .sandbox.nsjail import NsjailConfig, SandboxInfo, build_mount_wrapper
 
 logger = structlog.get_logger(__name__)
 
@@ -175,42 +174,11 @@ class ProgrammaticService:
                 command=shell_command,
                 language=sandbox_language,
                 timeout=execution_timeout,
-                # Honor ENABLE_SANDBOX_NETWORK so PTC sandboxes can also
-                # reach the inline egress proxy for skill installs.
-                network=bool(settings.enable_sandbox_network),
                 env=env,
             )
 
-            # Build wrapper command (same pattern as SandboxExecutor)
-            nsjail_cmd = " ".join(
-                shlex.quote(str(a)) for a in [settings.nsjail_binary] + nsjail_args
-            )
-
-            tmpfs_size = settings.sandbox_tmpfs_size_mb
-            noexec_tmpfs = "noexec,nosuid,nodev,"
-            deps_path = settings.skill_deps_path
-
-            wrapper_cmd = (
-                f"mount --bind {shlex.quote(str(sandbox_info.data_dir))} /mnt/data && "
-                f"mount -t tmpfs -o size=1k tmpfs /var/lib/code-interpreter/sandboxes && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/data && "
-                f"mount -t tmpfs -o size=1k tmpfs /var/log && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/ssl && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/dashboard && "
-                f"mount -t tmpfs -o size=1k tmpfs /app/src && "
-                f"mount --bind /var/lib/code-interpreter/empty_proc /proc && "
-                # BUG-007: Ephemeral /tmp with noexec,nosuid,nodev
-                f"mount -t tmpfs -o {noexec_tmpfs}size={tmpfs_size}m,mode=1777 tmpfs /tmp && "
-                # BUG-008: Lock down other writable paths
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1777 tmpfs /var/tmp && "
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1777 tmpfs /run/lock && "
-                f"mount -t tmpfs -o {noexec_tmpfs}size=1m,mode=1733 tmpfs /var/lib/php/sessions && "
-                # BUG-008: skill-deps nosuid,nodev (not noexec — installed CLIs need exec)
-                f"(test -d {shlex.quote(deps_path)} && "
-                f"mount --bind {shlex.quote(deps_path)} {shlex.quote(deps_path)} && "
-                f"mount -o remount,bind,nosuid,nodev {shlex.quote(deps_path)} "
-                f"|| true) && "
-                f"{nsjail_cmd}"
+            wrapper_cmd = build_mount_wrapper(
+                str(sandbox_info.data_dir), nsjail_args, mask_proc=True
             )
 
             # Start subprocess

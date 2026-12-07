@@ -22,99 +22,19 @@ class TestBuildSanitizedEnv:
         assert "PYTHONPATH" in env
         assert "MPLBACKEND" in env
 
-    def test_javascript_env(self):
-        """Test sanitized env for JavaScript."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("js")
-        assert "NODE_PATH" in env
-        assert "PATH" in env
-
-    def test_typescript_env(self):
-        """Test sanitized env for TypeScript."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("ts")
-        assert "NODE_PATH" in env
-
-    def test_go_env(self):
-        """Test sanitized env for Go."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("go")
-        assert "GO111MODULE" in env
-        assert "GOCACHE" in env
-
-    def test_java_env(self):
-        """Test sanitized env for Java."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("java")
-        assert "CLASSPATH" in env
-        assert "JAVA_OPTS" in env
-
-    def test_c_env(self):
-        """Test sanitized env for C."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("c")
-        assert "CC" in env
-        assert env["CC"] == "gcc"
-
-    def test_cpp_env(self):
-        """Test sanitized env for C++."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("cpp")
-        assert "CXX" in env
-        assert env["CXX"] == "g++"
-
-    def test_rust_env(self):
-        """Test sanitized env for Rust."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("rs")
-        assert "CARGO_HOME" in env
-        assert "RUSTUP_HOME" in env
-
-    def test_php_env(self):
-        """Test sanitized env for PHP."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("php")
-        assert "PHP_INI_SCAN_DIR" in env
-
-    def test_r_env(self):
-        """Test sanitized env for R."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("r")
-        assert "R_LIBS_USER" in env
-
-    def test_fortran_env(self):
-        """Test sanitized env for Fortran."""
-        config = NsjailConfig()
-        executor = SandboxExecutor(config)
-        env = executor._build_sanitized_env("f90")
-        assert "FC" in env
-        assert env["FC"] == "gfortran"
+    def test_sandbox_path_uses_sandbox_venv(self):
+        """Sandboxed code finds the sandbox venv's python first."""
+        executor = SandboxExecutor(NsjailConfig())
+        for lang in ["py", "bash"]:
+            path = executor._build_sanitized_env(lang)["PATH"]
+            assert path.startswith("/opt/sandbox-venv/bin:")
+            assert "/opt/venv/" not in path
 
     def test_unknown_language_has_base_env(self):
-        """Test unknown language gets base env only.
-
-        Note: when ENABLE_SANDBOX_NETWORK=true the network section adds
-        HTTPS_PROXY + per-language install paths regardless of `language`
-        (so bash skills can pip/npm install). Disable that toggle here so
-        the test pins the original "unknown lang -> base env only" intent.
-        """
-        from unittest.mock import patch
-
-        with patch("src.services.sandbox.executor.settings") as ms:
-            ms.enable_sandbox_network = False
-            ms.skill_deps_path = "/opt/skill-deps"
-            config = NsjailConfig()
-            executor = SandboxExecutor(config)
-            env = executor._build_sanitized_env("unknown")
+        """Test unknown language gets base env only."""
+        config = NsjailConfig()
+        executor = SandboxExecutor(config)
+        env = executor._build_sanitized_env("unknown")
 
         assert "PATH" in env
         assert "HOME" in env
@@ -135,7 +55,7 @@ class TestBuildSanitizedEnv:
         """Test base env vars are always present."""
         config = NsjailConfig()
         executor = SandboxExecutor(config)
-        for lang in ["py", "js", "go", "java", "c", "cpp", "rs", "r", "f90"]:
+        for lang in ["py", "bash"]:
             env = executor._build_sanitized_env(lang)
             assert "HOME" in env
             assert env["HOME"] == "/tmp"
