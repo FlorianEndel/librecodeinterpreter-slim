@@ -1,0 +1,10 @@
+{
+  "name": "librechat-client-check",
+  "private": true,
+  "type": "module",
+  "description": "Drives the code API with LibreChat's own execute_code tool",
+  "scripts": { "test": "node exec.mjs" },
+  "dependencies": {
+    "@librechat/agents": "4.2.26"
+  }
+}
