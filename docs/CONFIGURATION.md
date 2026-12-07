@@ -16,7 +16,7 @@ Startup fails unless `API_KEY` or `JWT_PUBLIC_KEY` is set. A request is let in w
 - the key as `x-api-key: <key>`, or as Basic auth with the key as user name;
 - `Authorization: Bearer <jwt>`, the short-lived token LibreChat signs in JWT mode (EdDSA or RS256; signature, `exp`, `iss` and `aud` are checked).
 
-LibreChat 0.8.8 and later send `LIBRECHAT_CODE_API_KEY` only on file uploads, not when running code, so use JWT mode with them (see [DEPLOYMENT](DEPLOYMENT.md#librechat)). After 10 failed attempts within an hour a client address gets `429`.
+LibreChat 0.8.8 and later send `LIBRECHAT_CODE_API_KEY` only on file uploads, not when running code, so JWT mode is required for them (or `AUTH_ENABLED=false`) (see [DEPLOYMENT](DEPLOYMENT.md#librechat)). After 10 failed attempts within an hour a client address gets `429`.
 
 ## Limits
 
@@ -48,7 +48,7 @@ Session and state data live in memory and are lost on restart; LibreChat treats 
 | `SANDBOX_POOL_PY` | `1` | Pre-warmed Python REPLs |
 | `SANDBOX_POOL_ENABLED` | `true` | |
 | `REPL_ENABLED` | `true` | |
-| `SANDBOX_UID` | `1001` | User the sandboxed code runs as |
+| `SANDBOX_UID` | `60001` | User the sandboxed code runs as. Pick a UID no host process uses: nsjail's process limit counts that UID across the whole host. |
 
 ## Server and logging
 
