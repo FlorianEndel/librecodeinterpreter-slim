@@ -32,6 +32,34 @@ LibreChat sends the key as `X-API-Key`. Older versions that put the key into the
 
 Sessions and Python state are kept in memory. After a restart LibreChat sees its sessions as expired and re-uploads input files; files on `/data` from before are removed by the orphan cleanup once they are older than `SESSION_TTL_HOURS`.
 
-## Updating and rolling back
+## Homelab: updates and rollback
 
-Renovate in the homelab repo bumps the pinned tag; roll back by pinning the previous one. See [the project plan](Slim%20Fork%20–%20Project%20Plan.md#homelab-deployment).
+Pin a version in the homelab compose (`image: ghcr.io/florianendel/librecodeinterpreter-slim:1.0.0`) and let the homelab repo's Renovate move it. While the package is private, the homelab needs a classic PAT with only `read:packages`: `docker login ghcr.io` on the host, and in the homelab repo's Renovate config:
+
+```json
+{
+  "hostRules": [
+    { "matchHost": "ghcr.io", "username": "FlorianEndel", "password": "{{ secrets.GHCR_READ_TOKEN }}" }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/florianendel/librecodeinterpreter-slim"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    }
+  ]
+}
+```
+
+Majors stay manual. Roll back by pinning the previous version. Cut-over steps: [todo 09](todo/09-homelab-cutover.md) and [the project plan](Slim%20Fork%20–%20Project%20Plan.md#homelab-deployment).
+
+## Releases
+
+`release.yml` publishes `ghcr.io/florianendel/librecodeinterpreter-slim` with tags `X.Y.Z`, `X.Y`, `X`, `latest` and `sha-<commit>`:
+
+- On every push to `main`, if the commits since the last tag include a `feat` (minor), `fix` (patch) or breaking change (major).
+- Every Monday at 03:17 UTC, after a rebuild without cache, if the image's package list (`packages.txt` on each GitHub release) changed. That is a patch release called a base refresh.
+- Manually via "Run workflow", which behaves like the weekly run.
+
+Each release reruns the tests, the sandbox check and the Trivy gate before anything is pushed.
