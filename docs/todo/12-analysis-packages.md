@@ -6,7 +6,7 @@
 **Blocked by:** none (Florian chose the set on 2026-12-07)
 
 ## Checklist
-- [ ] Pin the packages in `docker/requirements/sandbox.txt` (Renovate's "sandbox python packages" group); pin `wrapt`, which formulaic's pre-release specifier would otherwise pull as a dev build
+- [ ] Pin the packages (plus pyarrow: polars needs it for `.to_pandas()`, pandas for parquet) in `docker/requirements/sandbox.txt` (Renovate's "sandbox python packages" group); pin `wrapt`, which formulaic's pre-release specifier would otherwise pull as a dev build
 - [ ] Sandbox check and functional test import every package; a plotnine and a polars run work in the sandbox
 - [ ] Docs: package list in README and SECURITY; size in baseline
 - [ ] Not preloaded in the warm REPL, so idle RAM stays the same
