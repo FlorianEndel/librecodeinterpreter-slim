@@ -6,10 +6,11 @@
 **Blocked by:** none (found during 09)
 
 ## Checklist
-- [ ] Settings `JWT_PUBLIC_KEY`, `JWT_ISSUER` (`librechat`), `JWT_AUDIENCE` (`codeapi`); startup needs `API_KEY` or `JWT_PUBLIC_KEY`
-- [ ] Accept `Authorization: Bearer <jwt>` (EdDSA or RS256; checks signature, `exp`, `iss`, `aud`) next to the API key; unit tests
-- [ ] CI: LibreChat client check also runs with a JWT signed like LibreChat does
-- [ ] Docs: CONFIGURATION, DEPLOYMENT, `.env.example`, decision Q17, homelab guide
+- [x] Settings `JWT_PUBLIC_KEY`, `JWT_ISSUER` (`librechat`), `JWT_AUDIENCE` (`codeapi`); startup needs `API_KEY` or `JWT_PUBLIC_KEY` (06f1045)
+- [x] Accept `Authorization: Bearer <jwt>` (EdDSA or RS256; checks signature, `exp`, `iss`, `aud`) next to the API key; unit tests (06f1045)
+- [x] CI: LibreChat client check also runs with a JWT signed like LibreChat does (29b72d6)
+- [x] Docs: CONFIGURATION, DEPLOYMENT, SECURITY, `.env.example`, decision Q17 (0f6965a)
+- [ ] Homelab: key pair, `CODEAPI_JWT_ENABLED=true`, `JWT_PUBLIC_KEY`, release deployed (guide in project files)
 
 ## Done when
 - CI is green with both the API key and the JWT client check.
