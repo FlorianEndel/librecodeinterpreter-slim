@@ -3,7 +3,6 @@
 import logging
 import shutil
 from typing import List, Dict, Any
-from botocore.exceptions import ClientError
 
 from ..config import settings
 
@@ -35,7 +34,6 @@ class ConfigValidator:
         self._validate_file_config()
 
         # Validate external services
-        self._validate_s3_connection()
         self._validate_nsjail()
 
         # Log results
@@ -88,33 +86,6 @@ class ConfigValidator:
         for ext in settings.allowed_file_extensions:
             if not ext.startswith("."):
                 self.errors.append(f"File extension must start with dot: {ext}")
-
-    def _validate_s3_connection(self):
-        """Validate S3 storage connection."""
-        try:
-            client = settings.s3.make_client()
-
-            try:
-                client.head_bucket(Bucket=settings.s3_bucket)
-            except ClientError as e:
-                code = e.response["Error"]["Code"]
-                if code in ("404", "NoSuchBucket"):
-                    self.warnings.append(
-                        f"S3 bucket '{settings.s3_bucket}' does not exist"
-                    )
-                else:
-                    raise
-
-        except ClientError as e:
-            if settings.api_debug:
-                self.warnings.append(f"S3 error: {e}")
-            else:
-                self.errors.append(f"S3 error: {e}")
-        except Exception as e:
-            if settings.api_debug:
-                self.warnings.append(f"S3 validation error: {e}")
-            else:
-                self.errors.append(f"S3 validation error: {e}")
 
     def _validate_nsjail(self):
         """Validate nsjail sandbox availability."""

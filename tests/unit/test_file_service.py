@@ -9,15 +9,15 @@ from src.services.file import FileService
 
 
 @pytest.fixture
-def mock_s3_client():
-    """Mock S3 client."""
-    client = MagicMock()
-    client.head_bucket = MagicMock(return_value={})
-    client.put_object = MagicMock()
-    client.get_object = MagicMock()
-    client.delete_object = MagicMock()
-    client.head_object = MagicMock(return_value={"ContentLength": 1024})
-    return client
+def mock_storage():
+    """Mock local file storage."""
+    storage = MagicMock()
+    storage.put = AsyncMock()
+    storage.get = AsyncMock(return_value=b"")
+    storage.delete = AsyncMock()
+    storage.delete_prefix = AsyncMock(return_value=0)
+    storage.list = AsyncMock(return_value=[])
+    return storage
 
 
 @pytest.fixture
@@ -37,15 +37,14 @@ def mock_redis_client():
 
 
 @pytest.fixture
-def file_service(mock_s3_client, mock_redis_client):
-    """Create FileService with mocked clients."""
-    with patch("src.config.s3.S3Config.make_client", return_value=mock_s3_client):
-        with patch("src.services.file.redis_pool.get_client") as mock_get_client:
-            mock_get_client.return_value = mock_redis_client
-            service = FileService()
-            service.s3_client = mock_s3_client
-            service.redis_client = mock_redis_client
-            return service
+def file_service(mock_storage, mock_redis_client):
+    """Create FileService with mocked storage and state client."""
+    with patch("src.services.file.redis_pool.get_client") as mock_get_client:
+        mock_get_client.return_value = mock_redis_client
+        service = FileService()
+        service.storage = mock_storage
+        service.redis_client = mock_redis_client
+        return service
 
 
 class TestUpdateFileContent:
@@ -53,7 +52,7 @@ class TestUpdateFileContent:
 
     @pytest.mark.asyncio
     async def test_update_file_content_rejects_read_only_file(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Read-only linked aliases must not overwrite the source object."""
         session_id = "test-session"
@@ -74,11 +73,11 @@ class TestUpdateFileContent:
         )
 
         assert result is False
-        mock_s3_client.put_object.assert_not_called()
+        mock_storage.put.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_update_file_content_success(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Test that update_file_content overwrites file in S3."""
         session_id = "test-session-123"
@@ -100,12 +99,12 @@ class TestUpdateFileContent:
         )
 
         assert result is True
-        mock_s3_client.put_object.assert_called_once()
+        mock_storage.put.assert_awaited_once()
         mock_redis_client.hset.assert_called()
 
     @pytest.mark.asyncio
     async def test_update_file_content_updates_metadata(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Test that update_file_content updates file size metadata."""
         session_id = "test-session-123"
@@ -176,10 +175,10 @@ class TestUpdateFileContent:
         assert result is False
 
     @pytest.mark.asyncio
-    async def test_update_file_content_s3_error(
-        self, file_service, mock_s3_client, mock_redis_client
+    async def test_update_file_content_storage_error(
+        self, file_service, mock_storage, mock_redis_client
     ):
-        """Test handling of S3 error during update."""
+        """Test handling of a storage error during update."""
         session_id = "test-session"
         file_id = "file-id"
 
@@ -190,7 +189,7 @@ class TestUpdateFileContent:
             "content_type": "text/plain",
         }
 
-        mock_s3_client.put_object.side_effect = Exception("S3 connection error")
+        mock_storage.put.side_effect = OSError("disk full")
 
         result = await file_service.update_file_content(
             session_id=session_id,
@@ -202,7 +201,7 @@ class TestUpdateFileContent:
 
     @pytest.mark.asyncio
     async def test_update_file_content_preserves_content_type(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Test that content_type is preserved from original metadata."""
         session_id = "test-session"
@@ -223,12 +222,13 @@ class TestUpdateFileContent:
         )
 
         assert result is True
-        put_call = mock_s3_client.put_object.call_args
-        assert put_call.kwargs.get("ContentType") == "image/png"
+        mock_storage.put.assert_awaited_once_with(
+            f"sessions/{session_id}/uploads/{file_id}", new_content
+        )
 
     @pytest.mark.asyncio
     async def test_update_file_content_only_updates_size(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Test that update_file_content only updates size metadata."""
         session_id = "test-session"
@@ -350,7 +350,7 @@ class TestLinkedFiles:
 
     @pytest.mark.asyncio
     async def test_delete_linked_file_only_removes_metadata(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Deleting a linked alias must not delete the shared object."""
         mock_redis_client.hgetall.return_value = {
@@ -371,13 +371,13 @@ class TestLinkedFiles:
         result = await file_service.delete_file("target-session", "linked-file")
 
         assert result is True
-        mock_s3_client.delete_object.assert_not_called()
+        mock_storage.delete.assert_not_called()
         mock_redis_client.delete.assert_called_once()
         assert mock_redis_client.srem.call_count == 2
 
     @pytest.mark.asyncio
     async def test_delete_source_file_keeps_object_when_aliases_exist(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """Deleting the source metadata must not delete a shared object still referenced by aliases."""
         mock_redis_client.hgetall.return_value = {
@@ -396,12 +396,12 @@ class TestLinkedFiles:
         result = await file_service.delete_file("source-session", "source-file")
 
         assert result is True
-        mock_s3_client.delete_object.assert_not_called()
+        mock_storage.delete.assert_not_called()
         mock_redis_client.delete.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_delete_last_linked_file_cleans_orphaned_shared_object(
-        self, file_service, mock_s3_client, mock_redis_client
+        self, file_service, mock_storage, mock_redis_client
     ):
         """The final alias cleanup should delete the shared object once the source is gone."""
         mock_redis_client.hgetall.side_effect = [
@@ -426,7 +426,6 @@ class TestLinkedFiles:
         result = await file_service.delete_file("target-session", "linked-file")
 
         assert result is True
-        mock_s3_client.delete_object.assert_called_once_with(
-            Bucket=file_service.bucket_name,
-            Key="sessions/source/uploads/source-file",
+        mock_storage.delete.assert_awaited_once_with(
+            "sessions/source/uploads/source-file"
         )

@@ -64,9 +64,8 @@ class TestStoreUploadedFileReadOnlyMetadata:
         from src.services.file import FileService
 
         svc = FileService()
-        svc._ensure_bucket_exists = AsyncMock()
-        svc.s3_client = MagicMock()
-        svc.s3_client.put_object = MagicMock()
+        svc.storage = MagicMock()
+        svc.storage.put = AsyncMock()
         svc._store_file_metadata = AsyncMock()
         return svc
 
