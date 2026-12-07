@@ -109,8 +109,8 @@ class TestSanitizeFilename:
 
     def test_emoji_preserved(self):
         """Test that emoji are preserved (matches LibreChat's \\p{Emoji})."""
-        result = OutputProcessor.sanitize_filename("chart\U0001F4CA.csv")
-        assert result == "chart\U0001F4CA.csv"
+        result = OutputProcessor.sanitize_filename("chart\U0001f4ca.csv")
+        assert result == "chart\U0001f4ca.csv"
 
     def test_nfd_normalized_to_nfc(self):
         """Test that decomposed Unicode is NFC-normalized before sanitizing."""

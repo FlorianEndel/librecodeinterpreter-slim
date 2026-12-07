@@ -203,7 +203,9 @@ class SandboxManager:
                         break
                     try:
                         os.chown(str(ancestor), user_id, user_id)
-                        os.chmod(str(ancestor), 0o755)
+                        os.chmod(
+                            str(ancestor), 0o755
+                        )  # nosec B103 - dir inside the sandbox
                     except (PermissionError, FileNotFoundError):
                         pass
 

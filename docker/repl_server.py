@@ -38,16 +38,16 @@ try:
 except ImportError:
     CLOUDPICKLE_AVAILABLE = False
 
-# Import lz4 for state compression
+# zstd from the standard library (Python 3.14+) compresses state
 try:
-    import lz4.frame
-    LZ4_AVAILABLE = True
+    from compression import zstd
+    ZSTD_AVAILABLE = True
 except ImportError:
-    LZ4_AVAILABLE = False
+    ZSTD_AVAILABLE = False
 
-# State format version (v2 = lz4 compressed)
+# State format version (v1 = uncompressed, v3 = zstd; v2 was lz4 upstream)
 STATE_VERSION_UNCOMPRESSED = 1
-STATE_VERSION_LZ4 = 2
+STATE_VERSION_ZSTD = 3
 STATE_VERSION_HEADER_SIZE = 1  # 1 byte version prefix
 
 # Delimiter for message framing
@@ -154,10 +154,10 @@ def timeout_handler(signum, frame):
 
 
 def deserialize_state(state_b64: str) -> dict:
-    """Deserialize base64-encoded cloudpickle state (with optional lz4 compression).
+    """Deserialize base64-encoded cloudpickle state (with optional zstd compression).
 
     Args:
-        state_b64: Base64-encoded pickled state (may be lz4 compressed)
+        state_b64: Base64-encoded pickled state (may be zstd compressed)
 
     Returns:
         Dictionary of variable name -> value
@@ -181,12 +181,10 @@ def deserialize_state(state_b64: str) -> dict:
             version = state_bytes[0]
             payload = state_bytes[STATE_VERSION_HEADER_SIZE:]
 
-            if version == STATE_VERSION_LZ4:
-                # Decompress lz4
-                if not LZ4_AVAILABLE:
-                    raise ValueError("lz4 not available but state is lz4 compressed")
-                decompressed = lz4.frame.decompress(payload)
-                return cloudpickle.loads(decompressed)
+            if version == STATE_VERSION_ZSTD:
+                if not ZSTD_AVAILABLE:
+                    raise ValueError("zstd not available but state is zstd compressed")
+                return cloudpickle.loads(zstd.decompress(payload))
             elif version == STATE_VERSION_UNCOMPRESSED:
                 # Uncompressed v1 format
                 return cloudpickle.loads(payload)
@@ -198,10 +196,10 @@ def deserialize_state(state_b64: str) -> dict:
 
 
 def serialize_state(namespace: dict) -> tuple:
-    """Serialize namespace to base64-encoded cloudpickle with lz4 compression.
+    """Serialize namespace to base64-encoded cloudpickle with zstd compression.
 
     Attempts to serialize all user-defined variables, skipping
-    those that fail (with warnings). Uses lz4 compression for smaller state size.
+    those that fail (with warnings). Uses zstd compression for smaller state size.
 
     Args:
         namespace: Execution namespace dictionary
@@ -242,11 +240,10 @@ def serialize_state(namespace: dict) -> tuple:
         # Serialize with cloudpickle
         pickled_bytes = cloudpickle.dumps(serializable)
 
-        # Compress with lz4 if available, otherwise use uncompressed
-        if LZ4_AVAILABLE:
-            compressed = lz4.frame.compress(pickled_bytes, compression_level=0)  # Fast compression
-            version = STATE_VERSION_LZ4
-            payload = compressed
+        # Compress with zstd if available, otherwise use uncompressed
+        if ZSTD_AVAILABLE:
+            version = STATE_VERSION_ZSTD
+            payload = zstd.compress(pickled_bytes, level=1)  # Fast compression
         else:
             version = STATE_VERSION_UNCOMPRESSED
             payload = pickled_bytes

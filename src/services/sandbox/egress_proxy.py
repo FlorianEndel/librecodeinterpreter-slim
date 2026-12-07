@@ -104,7 +104,7 @@ async def _resolve_first_addr(host: str, port: int) -> Optional[tuple[str, int]]
     except (socket.gaierror, OSError):
         return None
     for family, _stype, _proto, _canon, sockaddr in infos:
-        ip = sockaddr[0]
+        ip = str(sockaddr[0])
         if _is_private_ip(ip):
             continue
         return ip, port

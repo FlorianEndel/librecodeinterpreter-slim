@@ -220,7 +220,7 @@ class AuthenticationService:
             if failure_count is None:
                 return True
 
-            failures = int(failure_count.decode())
+            failures = int(failure_count)
             max_failures = 10  # Max 10 failures per hour
 
             if failures >= max_failures:
@@ -252,7 +252,7 @@ class AuthenticationService:
             for key in keys:
                 count = await self.redis_client.get(key)
                 if count:
-                    failures = int(count.decode())
+                    failures = int(count)
                     total_failures += failures
                     ip = key.split(":", 1)[1]
                     failure_ips.append({"ip": ip, "failures": failures})

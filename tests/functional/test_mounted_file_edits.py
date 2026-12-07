@@ -46,7 +46,11 @@ class TestMountedFileEdits:
                 ),
                 "session_id": session_id,
                 "files": [
-                    {"id": file_id, "storage_session_id": session_id, "name": "test.txt"}
+                    {
+                        "id": file_id,
+                        "storage_session_id": session_id,
+                        "name": "test.txt",
+                    }
                 ],
             },
         )
@@ -55,9 +59,9 @@ class TestMountedFileEdits:
         assert "File modified" in exec_result["stdout"]
 
         modified = _find_modified_file(exec_result, file_id)
-        assert modified is not None, (
-            f"No modified_from entry for {file_id} in files: {exec_result['files']}"
-        )
+        assert (
+            modified is not None
+        ), f"No modified_from entry for {file_id} in files: {exec_result['files']}"
         assert modified.get("inherited") is not True
         assert modified["name"] == "test.txt"
 
@@ -93,16 +97,18 @@ class TestMountedFileEdits:
                     "print('Appended')\n"
                 ),
                 "session_id": session_id,
-                "files": [{"id": file_id, "storage_session_id": session_id, "name": "log.txt"}],
+                "files": [
+                    {"id": file_id, "storage_session_id": session_id, "name": "log.txt"}
+                ],
             },
         )
         assert execute.status_code == 200, execute.text
         exec_result = execute.json()
 
         modified = _find_modified_file(exec_result, file_id)
-        assert modified is not None, (
-            f"No modified_from entry for {file_id} in files: {exec_result['files']}"
-        )
+        assert (
+            modified is not None
+        ), f"No modified_from entry for {file_id} in files: {exec_result['files']}"
         assert modified.get("inherited") is not True
 
         download = await async_client.get(
@@ -142,7 +148,11 @@ class TestMountedFileEdits:
                     "print('File deleted')\n"
                 ),
                 "files": [
-                    {"id": file_id, "storage_session_id": session_id, "name": "temp.txt"}
+                    {
+                        "id": file_id,
+                        "storage_session_id": session_id,
+                        "name": "temp.txt",
+                    }
                 ],
             },
         )
@@ -178,7 +188,11 @@ class TestMountedFileEdits:
                 ),
                 "session_id": session_id,
                 "files": [
-                    {"id": file_id, "storage_session_id": session_id, "name": "data.csv"}
+                    {
+                        "id": file_id,
+                        "storage_session_id": session_id,
+                        "name": "data.csv",
+                    }
                 ],
             },
         )
@@ -187,9 +201,9 @@ class TestMountedFileEdits:
         assert "csv updated" in exec_result["stdout"]
 
         modified = _find_modified_file(exec_result, file_id)
-        assert modified is not None, (
-            f"No modified_from entry for {file_id} in files: {exec_result['files']}"
-        )
+        assert (
+            modified is not None
+        ), f"No modified_from entry for {file_id} in files: {exec_result['files']}"
         assert modified.get("inherited") is not True
 
         download = await async_client.get(

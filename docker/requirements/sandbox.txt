@@ -1,0 +1,7 @@
+# Python packages available to sandboxed code (installed into /opt/sandbox-venv).
+# Add more from the reactivation backlog one PR at a time.
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+openpyxl==3.1.5
+cloudpickle==3.1.3

@@ -72,7 +72,11 @@ class TestConcurrentFileExecution:
                     "lang": "py",
                     "session_id": session_id,
                     "files": [
-                        {"id": file_id, "storage_session_id": session_id, "name": filename}
+                        {
+                            "id": file_id,
+                            "storage_session_id": session_id,
+                            "name": filename,
+                        }
                     ],
                 },
                 timeout=60.0,

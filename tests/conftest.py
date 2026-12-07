@@ -56,7 +56,9 @@ def mock_s3_client():
     mock_client.generate_presigned_url.return_value = "https://example.com/presigned"
     mock_client.head_object.return_value = {"ContentLength": 1024}
     mock_client.put_object.return_value = {}
-    mock_client.get_object.return_value = {"Body": MagicMock(read=MagicMock(return_value=b""))}
+    mock_client.get_object.return_value = {
+        "Body": MagicMock(read=MagicMock(return_value=b""))
+    }
     mock_client.delete_object.return_value = {}
 
     return mock_client
@@ -115,9 +117,9 @@ def execution_service(mock_sandbox_manager):
 @pytest.fixture
 def file_service(mock_s3_client, mock_redis):
     """Create FileService instance with mocked dependencies."""
-    with patch("src.config.s3.S3Config.make_client", return_value=mock_s3_client), patch(
-        "src.services.file.redis.from_url", return_value=mock_redis
-    ):
+    with patch(
+        "src.config.s3.S3Config.make_client", return_value=mock_s3_client
+    ), patch("src.services.file.redis.from_url", return_value=mock_redis):
         service = FileService()
         yield service
 
