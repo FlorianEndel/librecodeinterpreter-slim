@@ -1,94 +1,34 @@
-# Development Guide
-
-This document provides detailed instructions for setting up the development environment, installing dependencies, and running tests.
-
-## Setup & Installation
-
-### Prerequisites
-
-- Python 3.11+
-- Docker and docker compose (for running the API container, Redis, and Garage)
-- Redis
-- Garage (or S3-compatible storage)
-
-### Installation Steps
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/usnavy13/LibreCodeInterpreter.git
-   cd LibreCodeInterpreter
-   ```
-
-2. **Create a virtual environment**
-
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-   ```
-
-3. **Install dependencies**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Set up environment variables**
-
-   ```bash
-   cp .env.example .env
-   # Edit .env with your configuration
-   ```
-
-5. **Start infrastructure services**
-
-   ```bash
-   docker compose up -d
-   ```
-
-6. **Run the API server**
-   ```bash
-   uvicorn src.main:app --reload
-   ```
-
-## Testing
-
-For detailed testing instructions, please refer to [TESTING.md](TESTING.md).
-
-### Quick Commands
+# Development
 
 ```bash
-# Run unit tests
-pytest tests/unit/
-
-# Run integration tests (in-process TestClient, no running stack needed)
-pytest tests/integration/
-
-# Run all tests with coverage
-pytest --cov=src tests/
+python3.15 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q tests/unit tests/integration    # no Docker needed
+black src tests && flake8 src && mypy src && bandit -q -r src -s B104,B108 --severity-level medium
 ```
 
-## Building the Docker Image
-
-The repository ships a single published/deployed container image: `app`.
-The `runtime-core` and `runtime-r` Docker targets remain internal build stages,
-not separately published packages.
+## Against a running container
 
 ```bash
-# Build the local application image
-docker build --target app -t code-interpreter:nsjail .
+docker build -t librecodeinterpreter-slim:dev .
+printf 'API_KEY=%s\n' "$(openssl rand -hex 32)" > .env
+IMAGE=librecodeinterpreter-slim:dev docker compose up -d --wait
+set -a; . ./.env; set +a
+API_BASE=http://127.0.0.1:8000 RESTART_CMD="docker compose restart" pytest -q tests/functional
+(cd tests/librechat && npm ci && API_BASE=http://127.0.0.1:8000 node exec.mjs)
 ```
 
-By default `docker compose up -d` pulls the published image (`ghcr.io/usnavy13/librecodeinterpreter:main`). To run your locally built image instead, override `API_IMAGE`:
+## Tests
 
-```bash
-# Run a locally built image
-API_IMAGE=code-interpreter:nsjail docker compose up -d
+| Folder | What | Needs |
+| --- | --- | --- |
+| `tests/unit`, `tests/integration` | Services and the HTTP API in-process, incl. LibreChat contract tests | Python |
+| `tests/functional` | Live API: exec, files, isolation, programmatic tool calling, restart | Running container |
+| `tests/librechat` | LibreChat's own `execute_code` tool (`@librechat/agents`) against the API | Running container, Node |
+| `tests/smoke/sandbox_check.sh` | nsjail inside the image: packages, no network, bash | Built image |
 
-# Or pull a specific published tag
-API_IMAGE=ghcr.io/usnavy13/librecodeinterpreter:<tag> docker compose up -d
-```
+CI (`.github/workflows/ci.yml`) runs all of them on every pull request, plus the image size and Trivy gates.
 
-For repeated local-build workflows, copy `docker-compose.override.example.yml` to `docker-compose.override.yml` and uncomment the `build:` block so `docker compose up --build -d` rebuilds from your checkout automatically.
+## Workflow
 
-For more details on the sandbox architecture, see [ARCHITECTURE.md](ARCHITECTURE.md).
+One todo file per feature branch in `docs/todo/`, granular commits, merge commits into `main`. Finished todo files move to `docs/done/`.
