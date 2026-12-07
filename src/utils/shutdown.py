@@ -5,7 +5,6 @@ from typing import List, Callable, Awaitable
 import structlog
 
 from ..services.health import health_service
-from ..services.metrics import metrics_service
 
 logger = structlog.get_logger(__name__)
 
@@ -73,15 +72,6 @@ async def cleanup_services() -> None:
     except Exception as e:
         logger.error("Error stopping session service", error=str(e))
 
-    # Stop metrics service with timeout
-    try:
-        await asyncio.wait_for(metrics_service.stop(), timeout=5.0)
-        logger.info("Metrics service stopped")
-    except asyncio.TimeoutError:
-        logger.warning("Metrics service stop timed out")
-    except Exception as e:
-        logger.error("Error stopping metrics service", error=str(e))
-
     # Close health service with timeout
     try:
         await asyncio.wait_for(health_service.close(), timeout=3.0)
@@ -114,22 +104,22 @@ async def cleanup_active_sandboxes() -> None:
         logger.error("Error cleaning up sandboxes", error=str(e))
 
 
-async def flush_logs_and_metrics() -> None:
-    """Flush any pending logs and metrics."""
-    logger.info("Flushing logs and metrics")
+async def flush_logs() -> None:
+    """Flush any pending logs."""
+    logger.info("Flushing logs")
 
     try:
         # Give a moment for any pending log writes
         await asyncio.sleep(0.1)
-        logger.info("Logs and metrics flushed")
+        logger.info("Logs flushed")
     except Exception as e:
-        logger.error("Error flushing logs and metrics", error=str(e))
+        logger.error("Error flushing logs", error=str(e))
 
 
 def setup_graceful_shutdown() -> None:
     """Setup graceful shutdown handling."""
     # Add shutdown callbacks in order of execution (reversed during shutdown)
-    shutdown_handler.add_shutdown_callback(flush_logs_and_metrics)
+    shutdown_handler.add_shutdown_callback(flush_logs)
     shutdown_handler.add_shutdown_callback(cleanup_active_sandboxes)
     shutdown_handler.add_shutdown_callback(cleanup_services)
 

@@ -20,7 +20,6 @@ Usage:
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
-import structlog
 from pydantic import Field, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -196,40 +195,6 @@ class Settings(BaseSettings):
         ge=1,
         le=500,
         description="Max state size (MB, raw bytes) to persist. Larger states are not kept.",
-    )
-
-    # Detailed Metrics Configuration
-    detailed_metrics_enabled: bool = Field(
-        default=True,
-        description="Enable detailed per-key, per-language metrics tracking",
-    )
-
-    # SQLite Metrics Configuration
-    sqlite_metrics_enabled: bool = Field(
-        default=True,
-        description="Enable SQLite-based metrics storage for long-term analytics",
-    )
-    sqlite_metrics_db_path: str = Field(
-        default="data/metrics.db",
-        description="Path to SQLite metrics database file",
-    )
-    metrics_execution_retention_days: int = Field(
-        default=90,
-        ge=7,
-        le=365,
-        description="Retain individual execution records for this many days",
-    )
-    metrics_daily_retention_days: int = Field(
-        default=365,
-        ge=30,
-        le=730,
-        description="Retain daily aggregate records for this many days",
-    )
-    metrics_aggregation_interval_minutes: int = Field(
-        default=60,
-        ge=5,
-        le=1440,
-        description="How often to run metrics aggregation (minutes)",
     )
 
     # Security Configuration

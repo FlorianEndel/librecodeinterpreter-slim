@@ -69,10 +69,6 @@ async def execute_code(
     """
     request_id = generate_request_id()[:8]
 
-    # Get API key info from request state (set by SecurityMiddleware)
-    api_key_hash = getattr(http_request.state, "api_key_hash", None)
-    is_env_key = getattr(http_request.state, "is_env_key", False)
-
     logger.info(
         "Code execution request",
         request_id=request_id,
@@ -80,7 +76,6 @@ async def execute_code(
         code_length=len(request.code),
         entity_id=request.entity_id,
         user_id=request.user_id,
-        api_key_hash=api_key_hash[:8] if api_key_hash else "unknown",
     )
 
     # Create orchestrator with injected services
@@ -92,12 +87,7 @@ async def execute_code(
     )
 
     async def _execute() -> ExecResponse:
-        return await orchestrator.execute(
-            request,
-            request_id,
-            api_key_hash=api_key_hash,
-            is_env_key=is_env_key,
-        )
+        return await orchestrator.execute(request, request_id)
 
     execution_task = asyncio.create_task(_execute())
 

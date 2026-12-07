@@ -16,10 +16,8 @@ from pydantic import ValidationError
 from .api import files, exec, health, programmatic
 from .config import settings
 from .middleware.security import SecurityMiddleware, RequestLoggingMiddleware
-from .middleware.metrics import MetricsMiddleware
 from .models.errors import CodeInterpreterException
 from .services.health import health_service
-from .services.metrics import metrics_service
 from .utils.config_validator import validate_configuration, get_configuration_summary
 from .utils.error_handlers import (
     code_interpreter_exception_handler,
@@ -33,16 +31,6 @@ from .utils.shutdown import setup_graceful_shutdown, shutdown_handler
 # Setup logging
 setup_logging()
 logger = structlog.get_logger()
-
-
-async def _startup_monitoring(app: FastAPI) -> None:
-    """Start metrics and monitoring services."""
-    try:
-        await metrics_service.start()
-        metrics_service.register_event_handlers()
-        logger.info("Metrics service started")
-    except Exception as e:
-        logger.error("Failed to start metrics service", error=str(e))
 
 
 async def _startup_cleanup_tasks() -> None:
@@ -131,13 +119,7 @@ async def _perform_health_checks() -> None:
 
 
 async def _shutdown_services(app: FastAPI) -> None:
-    """Stop monitoring services, sandbox pool, PTC contexts, and cleanup scheduler."""
-    try:
-        await metrics_service.stop()
-        logger.info("Metrics service stopped")
-    except Exception as e:
-        logger.error("Error stopping metrics service", error=str(e))
-
+    """Stop the sandbox pool, PTC contexts and cleanup scheduler."""
     # Clean up PTC paused contexts
     try:
         from .api.programmatic import _ptc_service
@@ -194,7 +176,6 @@ async def lifespan(app: FastAPI):
             "(bash PTC tool wrappers depend on jq for JSON marshalling)"
         )
 
-    await _startup_monitoring(app)
     await _startup_cleanup_tasks()
     await _startup_sandbox_pool(app)
     await _perform_health_checks()
@@ -227,7 +208,6 @@ app = FastAPI(
 )
 
 # Add middleware (order matters - most specific first)
-app.add_middleware(MetricsMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityMiddleware)
 
