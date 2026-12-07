@@ -14,7 +14,7 @@
 - [ ] Install Renovate app on this repo, merge onboarding PR (0.5) — manual, see `docs/decisions.md`
 - [x] Minimal `ci.yml`: lint + unit tests, actions pinned by SHA, `contents: read` (0.6) (e9a1898)
 - [ ] Repo settings: merge commits only, delete head branches (0.7) — manual, see `docs/decisions.md`
-- [x] Baseline: image size and Trivy counts of the upstream image → `docs/baseline.md` (0.8) (BASELINE)
+- [x] Baseline: image size and Trivy counts of the upstream image → `docs/baseline.md` (0.8) (77a3f5b)
 - [ ] Baseline: idle RAM on the homelab — manual, see `docs/decisions.md`
 
 ## Done when
