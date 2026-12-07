@@ -1,0 +1,168 @@
+name: Release
+
+# Push to main: release if the commits since the last tag call for one.
+# Weekly (and manual): rebuild without cache; if the image's package list
+# changed since the last release, publish at least a patch ("base refresh").
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.15"
+  LOCAL_IMAGE: librecodeinterpreter-slim:release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tag and GitHub release
+      packages: write # push to GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version from commits
+        id: commits
+        run: echo "version=$(python3 scripts/next_version.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide whether to build
+        id: plan
+        env:
+          VERSION: ${{ steps.commits.outputs.version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != push ] || [ -n "$VERSION" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          echo "Version from commits: ${VERSION:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.plan.outputs.build
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Unit and integration tests
+        if: steps.plan.outputs.build
+        run: |
+          pip install -r requirements-dev.txt
+          pytest -q tests/unit tests/integration
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.plan.outputs.build
+      - name: Build
+        if: steps.plan.outputs.build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.LOCAL_IMAGE }}
+          pull: ${{ github.event_name != 'push' }}
+          no-cache: ${{ github.event_name != 'push' }}
+          cache-from: ${{ github.event_name == 'push' && 'type=gha' || '' }}
+          cache-to: type=gha,mode=max
+
+      - name: Sandbox check
+        if: steps.plan.outputs.build
+        run: tests/smoke/sandbox_check.sh "$LOCAL_IMAGE"
+
+      - name: Trivy gate (fixable CRITICAL/HIGH)
+        if: steps.plan.outputs.build
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+
+      - name: Package list
+        if: steps.plan.outputs.build
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: trivy.json
+          skip-setup-trivy: true
+
+      - name: Compare with the last release
+        id: diff
+        if: steps.plan.outputs.build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_VERSION: ${{ steps.commits.outputs.version }}
+        run: |
+          jq -r '[.Results[]?.Packages[]? | "\(.Name) \(.Version)"] | unique[]' trivy.json > packages.txt
+          version="$COMMIT_VERSION"
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern packages.txt --output last-packages.txt 2>/dev/null; then
+            if ! diff -u last-packages.txt packages.txt > packages.diff; then
+              echo "Package list changed since the last release." | tee -a "$GITHUB_STEP_SUMMARY"
+              version=$(python3 scripts/next_version.py --patch)
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release: ${version:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.diff.outputs.version
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Image tags
+        id: tags
+        if: steps.diff.outputs.version
+        env:
+          VERSION: ${{ steps.diff.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          IFS=. read -r major minor _ <<< "$VERSION"
+          {
+            echo "tags<<EOF"
+            printf '%s:%s\n' "$image" "$VERSION" "$image" "$major.$minor" "$image" "$major" \
+              "$image" latest "$image" "sha-${GITHUB_SHA::7}"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Push with SBOM and provenance
+        if: steps.diff.outputs.version
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.diff.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+
+      - name: GitHub release
+        if: steps.diff.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.diff.outputs.version }}
+        run: |
+          notes=""
+          if [ -s packages.diff ]; then
+            notes=$(printf 'Base refresh: package changes since the last release.\n\n```diff\n%s\n```\n' "$(grep '^[-+][^-+]' packages.diff)")
+          fi
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --generate-notes --notes "$notes" packages.txt
