@@ -32,8 +32,8 @@ These were decided on 7 December 2026 and shape every section below.
 
 **Still open**
 
-- [x] GitHub owner name for the image path: `florianendel` (see decisions.md).
-- [x] Session state across container restarts: memory only. The restart test shows a restart behaves like an expired session, which LibreChat already handles by re-uploading (see decisions.md, Q13).
+- [x] GitHub owner name for the image path: `florianendel`.
+- [x] Session state across container restarts: memory only. The restart test shows a restart behaves like an expired session, which LibreChat already handles by re-uploading.
 - [ ] Which privileges nsjail really needs inside the LXC (tested in M4).
 
 ## Background

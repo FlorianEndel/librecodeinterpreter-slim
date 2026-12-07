@@ -32,7 +32,7 @@ Session and Python state live in memory; a restart looks like an expired session
 - [Security model](docs/SECURITY.md)
 - [Development and tests](docs/DEVELOPMENT.md)
 - [Programmatic tool calling](docs/PROGRAMMATIC_TOOL_CALLING.md)
-- Plans: [project plan](docs/Slim%20Fork%20–%20Project%20Plan.md), [implementation plan](docs/Slim%20Fork%20–%20Implementation%20Plan.md), [decisions](docs/decisions.md), [todos](docs/todo/)
+- Plans: [project plan](docs/Slim%20Fork%20–%20Project%20Plan.md), [implementation plan](docs/Slim%20Fork%20–%20Implementation%20Plan.md), [todos](docs/todo/)
 
 ## Automation
 
