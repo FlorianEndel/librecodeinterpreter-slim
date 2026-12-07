@@ -60,6 +60,28 @@ async def test_no_api_secrets_in_env(async_client, auth_headers, unique_entity_i
 
 @pytest.mark.asyncio
 async def test_sandbox_packages_available(async_client, auth_headers, unique_entity_id):
-    code = "import numpy, pandas, matplotlib, openpyxl; print('PKG-OK')"
+    code = (
+        "import numpy, pandas, matplotlib, openpyxl, polars, pyarrow, seaborn, "
+        "plotnine, scipy, statsmodels, sklearn, tabulate; print('PKG-OK')"
+    )
     data = await _run(async_client, auth_headers, "py", code, unique_entity_id)
     assert "PKG-OK" in data["stdout"], data
+
+
+@pytest.mark.asyncio
+async def test_analysis_packages_work(async_client, auth_headers, unique_entity_id):
+    """polars, plotnine (ggplot2 grammar) and scikit-learn run in the sandbox."""
+    code = """
+import polars as pl, pandas as pd
+from plotnine import ggplot, aes, geom_point, geom_smooth
+from sklearn.linear_model import LinearRegression
+df = pl.DataFrame({"x": [1, 2, 3, 4], "y": [2.0, 4.1, 5.9, 8.2]})
+print("sum", df.select(pl.col("y").sum()).item())
+p = ggplot(df.to_pandas(), aes("x", "y")) + geom_point() + geom_smooth(method="lm")
+p.save("/mnt/data/gg.png", width=4, height=3, dpi=72, verbose=False)
+m = LinearRegression().fit(df.select("x").to_numpy(), df["y"].to_numpy())
+print("slope", round(float(m.coef_[0]), 1))
+"""
+    data = await _run(async_client, auth_headers, "py", code, unique_entity_id)
+    assert "sum 20.2" in data["stdout"] and "slope 2.0" in data["stdout"], data
+    assert any(f["name"] == "gg.png" for f in data["files"]), data["files"]
