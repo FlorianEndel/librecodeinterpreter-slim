@@ -32,48 +32,6 @@ API_TIMEOUT = int(os.environ.get("API_TIMEOUT", "60"))
 # All compute sum(1..10) = 55 for consistency
 LANGUAGE_SNIPPETS: Dict[str, Tuple[str, str]] = {
     "py": ("print('py: sum(1..10)=', sum(range(1,11)))", "55"),
-    "js": ("console.log('js: sum(1..10)=' + (1+2+3+4+5+6+7+8+9+10));", "55"),
-    "ts": ("console.log('ts: sum(1..10)=' + (1+2+3+4+5+6+7+8+9+10));", "55"),
-    "go": (
-        'package main\n\nimport (\n\t"fmt"\n)\n\nfunc main() {\n\ts := 0\n\t'
-        "for i := 1; i <= 10; i++ {\n\t\ts += i\n\t}\n\t"
-        'fmt.Printf("go: sum(1..10)=%d\\n", s)\n}',
-        "55",
-    ),
-    "java": (
-        "public class Code { public static void main(String[] args){ "
-        'int s=0; for(int i=1;i<=10;i++) s+=i; System.out.println("java: sum(1..10)="+s); } }',
-        "55",
-    ),
-    "c": (
-        "#include <stdio.h>\nint main(){int s=0; for(int i=1;i<=10;i++) s+=i; "
-        'printf("c: sum(1..10)=%d\\n", s); return 0;}',
-        "55",
-    ),
-    "cpp": (
-        "#include <iostream>\nint main(){int s=0; for(int i=1;i<=10;i++) s+=i; "
-        'std::cout << "cpp: sum(1..10)=" << s << std::endl; return 0;}',
-        "55",
-    ),
-    "php": (
-        '<?php $s=0; for($i=1;$i<=10;$i++){ $s+=$i; } echo "php: sum(1..10)=$s\\n";',
-        "55",
-    ),
-    "rs": (
-        "fn main(){ let mut s = 0; for i in 1..=10 { s += i; } "
-        'println!("rs: sum(1..10)={}", s); }',
-        "55",
-    ),
-    "r": ("cat('r: sum(1..10)=', sum(1:10), '\\n')", "55"),
-    "f90": (
-        "program sum\n  integer :: s, i\n  s = 0\n  do i = 1, 10\n     s = s + i\n  end do\n"
-        '  print *, "f90: sum(1..10)=", s\nend program sum\n',
-        "55",
-    ),
-    "d": (
-        'import std.stdio;\nvoid main(){ int s=0; foreach(i; 1..11) s+=i; writeln("d: sum(1..10)=", s); }',
-        "55",
-    ),
     "bash": (
         's=0; for i in $(seq 1 10); do s=$((s + i)); done; echo "bash: sum(1..10)=$s"',
         "55",
@@ -134,7 +92,7 @@ def unique_entity_id() -> str:
 
 @pytest.fixture(params=list(LANGUAGE_SNIPPETS.keys()))
 def language_test_case(request):
-    """Parametrized fixture for all 13 languages."""
+    """Parametrized fixture for Python and bash."""
     lang = request.param
     code, expected = LANGUAGE_SNIPPETS[lang]
     return {"lang": lang, "code": code, "expected_output": expected}

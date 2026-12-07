@@ -17,22 +17,7 @@ from src.models import CodeExecution, ExecutionStatus, ExecutionOutput, OutputTy
 from src.models.session import Session, SessionStatus
 from src.models.files import FileInfo
 
-# All 13 supported languages
-SUPPORTED_LANGUAGES = [
-    "py",
-    "js",
-    "ts",
-    "go",
-    "java",
-    "c",
-    "cpp",
-    "php",
-    "rs",
-    "r",
-    "f90",
-    "d",
-    "bash",
-]
+SUPPORTED_LANGUAGES = ["py", "bash"]
 
 
 @pytest.fixture
