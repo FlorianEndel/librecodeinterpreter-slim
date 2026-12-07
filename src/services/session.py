@@ -43,7 +43,6 @@ class SessionService(SessionServiceInterface):
     def set_file_service(self, file_service) -> None:
         """Set the file service dependency."""
         self._file_service = file_service
-        logger.info("Redis client created", url=settings.get_redis_url().split("@")[-1])
 
     async def _check_redis_connectivity(self) -> bool:
         """Check if Redis is available and working."""

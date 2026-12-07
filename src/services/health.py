@@ -163,8 +163,11 @@ class HealthCheckService:
             if retrieved_value != test_value:
                 raise Exception("Redis read/write test failed")
 
-            # Get Redis info
-            info = await self._redis_client.info()
+            # Server info only exists for a real Redis (not the in-process store)
+            from ..core.pool import redis_pool
+
+            backend = redis_pool.backend
+            info = await self._redis_client.info() if backend == "redis" else {}
 
             response_time = (time.time() - start_time) * 1000
 
@@ -181,6 +184,7 @@ class HealthCheckService:
             )
 
             details = {
+                "backend": backend,
                 "version": info.get("redis_version", "unknown"),
                 "connected_clients": info.get("connected_clients", 0),
                 "memory_usage_mb": round(memory_usage_mb, 2),
