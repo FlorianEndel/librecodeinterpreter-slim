@@ -3,7 +3,6 @@
 **Goal:** private repo that mirrors upstream, Renovate onboarded, minimal CI, baseline numbers recorded.
 **Milestone:** M0 · **Branch:** `chore/repo-setup` (the initial import is the only direct push to `main`)
 **Docs:** [Project plan](../Slim%20Fork%20–%20Project%20Plan.md#repo-setup) · [Implementation plan, phase 0](../Slim%20Fork%20–%20Implementation%20Plan.md#phase-0--repo-baseline-and-automation-skeleton-m0-23-h)
-**Decisions:** Q1, Q2, Q9 in [decisions](../decisions.md)
 
 ## Checklist
 - [x] Create private repo `librecodeinterpreter-slim` on GitHub (0.1, by Florian)
