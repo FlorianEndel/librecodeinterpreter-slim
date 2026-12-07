@@ -1,0 +1,26 @@
+# Decisions
+
+Open questions from the implementation plan (section 5), decided on 7 Dec 2026 so work could go ahead. Florian reviews them at the end; any of them can be revisited.
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| Q1 | GitHub owner | `FlorianEndel` → `ghcr.io/florianendel/librecodeinterpreter-slim` | The repo lives there. GHCR paths are lowercase. |
+| Q2 | Does the local folder become the repo? | Yes. The repo has upstream's history; clone it into the folder. | Keeps upstream history for cherry-picks. |
+| Q3 | One or two venvs | Two: `/opt/venv` (API), `/opt/sandbox-venv` (sandbox code) | Sandbox code can't import the API's packages, and each set updates on its own. |
+| Q4 | Add `cloudpickle` and `lz4` to the sandbox | Yes | Without them, Python variables don't persist between executions. |
+| Q5 | Programmatic tool calling | Keep if its tests pass with the network off | No need to remove a working LibreChat feature. |
+| Q6 | SQLite metrics service | Remove | Only the removed dashboard read it. |
+| Q7 | Keep `REDIS_URL` as an option | Yes, undocumented | Costs nothing: fakeredis needs the `redis` package anyway. |
+| Q8 | Built-in HTTPS | Remove | The service runs on an internal-only network. |
+| Q9 | Who measures the baseline | Image size and CVEs from the published upstream image; idle RAM by Florian on the homelab | The idle RAM of the real stack can only be measured there. |
+| Q10 | Platforms | `linux/amd64` only | Halves build minutes; arm64 can be added later. |
+| Q12 | Merge style | Merge commits, not squash | Florian's rule asks for granular commits; todo files reference their hashes, which squash or rebase would change. |
+| Q11 | Renovate timezone | `Europe/Berlin` | Same offset as Vienna. |
+
+## Manual steps for Florian
+
+Things this project's automation can't do from here:
+
+- [ ] Install the [Renovate app](https://github.com/apps/renovate) on this repo only, then merge its onboarding PR.
+- [ ] Repo settings → General: allow merge commits only (keeps the granular commits and the hashes in the todo files), enable "Automatically delete head branches".
+- [ ] Measure idle RAM of today's stack on the homelab (`docker stats --no-stream`, api + redis + garage, after 10 min idle) and add it to `docs/baseline.md`.
