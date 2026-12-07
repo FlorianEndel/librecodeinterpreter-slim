@@ -57,7 +57,7 @@ async def execute_code(
     """Execute code with specified language and parameters.
 
     This endpoint is compatible with LibreChat's Code Interpreter API.
-    It supports 12 programming languages: py, js, ts, go, java, c, cpp, php, rs, r, f90, d
+    It supports two languages: py and bash
 
     Python sessions are stateful when a session is reused. Variables and
     functions defined in one execution are available in subsequent executions

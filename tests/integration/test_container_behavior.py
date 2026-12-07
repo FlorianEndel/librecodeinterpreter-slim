@@ -175,10 +175,22 @@ class TestLanguageExecution:
     """Test language-specific execution patterns."""
 
     # Languages that support stdin execution (interpreted)
-    STDIN_LANGUAGES = ["py", "js", "php", "r", "bash"]
+    STDIN_LANGUAGES = ["py", "bash"]
 
     # Languages that require file-based execution (compiled)
-    FILE_LANGUAGES = ["go", "java", "c", "cpp", "rs", "f90", "d", "ts"]
+    UNSUPPORTED_LANGUAGES = [
+        "js",
+        "ts",
+        "go",
+        "java",
+        "c",
+        "cpp",
+        "php",
+        "rs",
+        "r",
+        "f90",
+        "d",
+    ]
 
     @pytest.fixture(autouse=True)
     def setup_mocks(self):
@@ -238,9 +250,6 @@ class TestLanguageExecution:
 
         code_samples = {
             "py": "print('Hello py')",
-            "js": "console.log('Hello js')",
-            "php": "<?php echo 'Hello php'; ?>",
-            "r": "print('Hello r')",
             "bash": 'echo "Hello from Bash"',
         }
 
@@ -252,49 +261,14 @@ class TestLanguageExecution:
 
         assert response.status_code == 200
 
-    @pytest.mark.parametrize("language", FILE_LANGUAGES)
-    def test_file_language_execution(self, client, auth_headers, language):
-        """Test file-based language execution (compiled languages)."""
-        self.mock_execution_service.execute_code.return_value = (
-            CodeExecution(
-                execution_id=f"exec-{language}",
-                session_id="lang-test-session",
-                code=f"{language} code",
-                language=language,
-                status=ExecutionStatus.COMPLETED,
-                exit_code=0,
-                outputs=[
-                    ExecutionOutput(
-                        type=OutputType.STDOUT,
-                        content=f"Hello {language}",
-                        timestamp=datetime.now(timezone.utc),
-                    )
-                ],
-            ),
-            None,
-            None,
-            [],
-            "pool_hit",
-        )
-
-        code_samples = {
-            "go": 'package main\nimport "fmt"\nfunc main() { fmt.Println("Hello go") }',
-            "java": 'public class Code { public static void main(String[] args) { System.out.println("Hello java"); } }',
-            "c": '#include <stdio.h>\nint main() { printf("Hello c\\n"); return 0; }',
-            "cpp": '#include <iostream>\nint main() { std::cout << "Hello cpp"; return 0; }',
-            "rs": 'fn main() { println!("Hello rs"); }',
-            "f90": 'program hello\n  print *, "Hello f90"\nend program hello',
-            "d": 'import std.stdio; void main() { writeln("Hello d"); }',
-            "ts": 'console.log("Hello ts");',
-        }
-
+    @pytest.mark.parametrize("language", UNSUPPORTED_LANGUAGES)
+    def test_removed_languages_are_rejected(self, client, auth_headers, language):
+        """Languages dropped from this fork return 400 unsupported_language."""
         response = client.post(
-            "/exec",
-            json={"code": code_samples.get(language, ""), "lang": language},
-            headers=auth_headers,
+            "/exec", json={"code": "x", "lang": language}, headers=auth_headers
         )
-
-        assert response.status_code == 200
+        assert response.status_code == 400
+        assert "not supported" in response.text
 
 
 # =============================================================================
