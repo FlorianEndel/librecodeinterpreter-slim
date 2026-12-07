@@ -61,14 +61,14 @@ COPY --from=venv /opt/sandbox-venv /opt/sandbox-venv
 
 # Sandbox layout and users (sandbox code runs as SANDBOX_UID, default 1001).
 RUN mkdir -p /var/lib/code-interpreter/sandboxes /var/lib/code-interpreter/empty_proc \
-        /mnt/data /data /app/data /run/lock \
+        /mnt/data /data /run/lock \
     && groupadd -g 1001 codeuser \
     && useradd -u 1001 -g codeuser -M -s /usr/sbin/nologin codeuser \
     && chown codeuser:codeuser /mnt/data \
     && chmod 0700 /data
 
 WORKDIR /app
-COPY --chmod=0755 docker/repl_server.py docker/ptc_server.py docker/ptc_bash_server.py docker/entrypoint.sh /opt/
+COPY --chmod=0755 docker/repl_server.py docker/ptc_server.py docker/ptc_bash_server.py /opt/
 COPY src/ /app/src/
 
 # Strip setuid/setgid bits so nothing in the sandbox can regain privileges.
