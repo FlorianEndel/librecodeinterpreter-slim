@@ -19,7 +19,7 @@ In LibreChat: `LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000` and JWT mode
 | | Upstream | Slim |
 | --- | --- | --- |
 | Services | API, Redis, Garage (S3) | one container, one `/data` volume |
-| Languages | 13 | Python 3.15 (numpy, pandas, matplotlib, openpyxl) and bash |
+| Languages | 13 | Python 3.15 (numpy, pandas, polars, matplotlib, seaborn, plotnine, scipy, statsmodels, scikit-learn, openpyxl; see `docker/requirements/sandbox.txt`) and bash |
 | Sandbox network | optional, via egress proxy | never |
 | Auth | many keys, master key, admin dashboard | one `API_KEY` and/or LibreChat's signed JWT |
 | Image | multi-GB, amd64 + arm64 | about 130 MB, amd64 |

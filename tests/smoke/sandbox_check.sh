@@ -15,7 +15,7 @@ run_sandbox() {
 
 echo "packages:"
 run_sandbox /opt/sandbox-venv/bin/python -c \
-  'import numpy, pandas, matplotlib, openpyxl, cloudpickle; from compression import zstd; print("ok")'
+  'import numpy, pandas, matplotlib, openpyxl, cloudpickle, polars, pyarrow, seaborn, plotnine, scipy, statsmodels, sklearn, tabulate; from compression import zstd; print("ok")'
 
 echo "no network:"
 if run_sandbox /opt/sandbox-venv/bin/python -c \
