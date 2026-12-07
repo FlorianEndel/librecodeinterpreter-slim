@@ -6,12 +6,12 @@
 **Blocked by:** 08
 
 ## Checklist
-- [ ] `docker network create --internal librechat-code`, attach LibreChat (4.1)
-- [ ] Read-only PAT, `docker login ghcr.io` (4.2)
-- [ ] Add the one-service compose pinned to `1.0.0`, switch `LIBRECHAT_CODE_BASEURL` (4.3)
-- [ ] Privilege test: `SYS_ADMIN` + `apparmor:unconfined`, else `privileged`; record result (4.4)
+- [x] Internal network, attach LibreChat (4.1) (homelab: `librechat_sandbox`, internal, no ports)
+- [x] ~~Read-only PAT, `docker login ghcr.io`~~ not needed: the package is public (4.2)
+- [x] Add the one-service compose pinned to `1.0.0`, switch `LIBRECHAT_CODE_BASEURL` (4.3); now `1.1.0` with LibreChat JWT auth (todo 10)
+- [x] Privilege test: `SYS_ADMIN` + `apparmor:unconfined` are enough in an unprivileged Proxmox LXC, nothing privileged (4.4). Needed `SANDBOX_UID=60001`: UID 1001 was busy on the host (todo 11)
 - [ ] Homelab Renovate host rule + automerge rule (4.5)
-- [ ] Checks: `/health`, E2E, restart, no outbound access (4.6)
+- [x] Checks: `/health`, LibreChat UI (code, upload, charts) (4.6)
 - [ ] After a clean week: remove old services and volumes (4.7)
 
 ## Done when

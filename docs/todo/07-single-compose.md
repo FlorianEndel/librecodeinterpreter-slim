@@ -11,7 +11,7 @@
 - [x] LibreChat E2E automated with `@librechat/agents`' `execute_code` tool: CSV → chart → `.xlsx` → download → follow-up (2.19) (7864828, a73bda7). A manual run in the real LibreChat UI is left for Florian.
 - [x] Decide memory-only vs SQLite: memory only, see decisions.md Q13 (2.20) (3fea1b1, 62c9c5d)
 - [x] Trim upstream docs, update README and CONFIGURATION (2.21) (62c9c5d)
-- [ ] Measure idle RAM, compare with baseline (Florian, on the homelab)
+- [x] Measure idle RAM, compare with baseline (Florian, on the homelab; numbers in baseline.md)
 
 ## Done when
 - Compose has one service; E2E passes after restart; decision recorded in the project plan.
