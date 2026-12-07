@@ -10,7 +10,7 @@
 - [x] Accept `Authorization: Bearer <jwt>` (EdDSA or RS256; checks signature, `exp`, `iss`, `aud`) next to the API key; unit tests (06f1045)
 - [x] CI: LibreChat client check also runs with a JWT signed like LibreChat does (29b72d6)
 - [x] Docs: CONFIGURATION, DEPLOYMENT, SECURITY, `.env.example` (0f6965a)
-- [ ] Homelab: key pair, `CODEAPI_JWT_ENABLED=true`, `JWT_PUBLIC_KEY`, release deployed (guide in project files)
+- [x] Homelab: key pair, `CODEAPI_JWT_ENABLED=true`, `JWT_PUBLIC_KEY`, `1.1.0` deployed, auth on (homelab report 2026-12-07)
 
 ## Done when
 - CI is green with both the API key and the JWT client check.

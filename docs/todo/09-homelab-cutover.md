@@ -10,9 +10,13 @@
 - [x] ~~Read-only PAT, `docker login ghcr.io`~~ not needed: the package is public (4.2)
 - [x] Add the one-service compose pinned to `1.0.0`, switch `LIBRECHAT_CODE_BASEURL` (4.3); now `1.1.0` with LibreChat JWT auth (todo 10)
 - [x] Privilege test: `SYS_ADMIN` + `apparmor:unconfined` are enough in an unprivileged Proxmox LXC, nothing privileged (4.4). Needed `SANDBOX_UID=60001`: UID 1001 was busy on the host (todo 11)
-- [ ] Homelab Renovate host rule + automerge rule (4.5)
+- [ ] Homelab Renovate automerge rule for minor/patch (no host rule needed, package is public) (4.5)
 - [x] Checks: `/health`, LibreChat UI (code, upload, charts) (4.6)
-- [ ] After a clean week: remove old services and volumes (4.7)
+- [ ] Expected: homelab Renovate bumps to `1.1.1` (prod fixes) by itself and it deploys
+- [ ] Then drop `SANDBOX_UID=60001` from the homelab compose (60001 is now the default)
+- [ ] Expected: homelab Renovate automerges `1.2.0` (analysis packages, minor) and it deploys
+- [ ] LibreChat UI: a ggplot-style chart with plotnine from an uploaded CSV
+- [ ] After a clean week (~2026-12-14): remove old services, volumes and archives (4.7, cut-over guide §11)
 
 ## Done when
 - Homelab Renovate automerges a patch release and it deploys.
