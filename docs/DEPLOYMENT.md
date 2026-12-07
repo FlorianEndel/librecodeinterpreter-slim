@@ -34,13 +34,10 @@ Sessions and Python state are kept in memory. After a restart LibreChat sees its
 
 ## Homelab: updates and rollback
 
-Pin a version in the homelab compose (`image: ghcr.io/florianendel/librecodeinterpreter-slim:1.0.0`) and let the homelab repo's Renovate move it. While the package is private, the homelab needs a classic PAT with only `read:packages`: `docker login ghcr.io` on the host, and in the homelab repo's Renovate config:
+Pin a version in the homelab compose (`image: ghcr.io/florianendel/librecodeinterpreter-slim:1.0.0`) and let the homelab repo's Renovate move it. The GHCR package is public, so neither Docker nor Renovate needs a token. Rule for the homelab repo's Renovate config:
 
 ```json
 {
-  "hostRules": [
-    { "matchHost": "ghcr.io", "username": "FlorianEndel", "password": "{{ secrets.GHCR_READ_TOKEN }}" }
-  ],
   "packageRules": [
     {
       "matchDatasources": ["docker"],
