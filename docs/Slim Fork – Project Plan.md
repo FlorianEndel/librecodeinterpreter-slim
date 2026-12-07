@@ -32,8 +32,8 @@ These were decided on 7 December 2026 and shape every section below.
 
 **Still open**
 
-- [ ] GitHub owner name for the image path.
-- [ ] Session state across container restarts: keep it in memory only, or persist it in SQLite (decided during M2 after a restart test).
+- [x] GitHub owner name for the image path: `florianendel` (see decisions.md).
+- [x] Session state across container restarts: memory only. The restart test shows a restart behaves like an expired session, which LibreChat already handles by re-uploading (see decisions.md, Q13).
 - [ ] Which privileges nsjail really needs inside the LXC (tested in M4).
 
 ## Background
@@ -308,7 +308,7 @@ volumes:
 ```
 
 1. **Network:** create `librechat-code` once with `--internal`, and attach LibreChat's API container to it as well. LibreChat reaches `http://code-interpreter:8000`; the code interpreter has no route out and publishes no host port.
-2. **LibreChat settings:** `LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000/v1`. Only the host name changes; the key embedded in the URL keeps working as Basic auth.
+2. **LibreChat settings:** `LIBRECHAT_CODE_BASEURL=http://<API_KEY>@code-interpreter:8000` (the API has no `/v1` prefix). Only the host name changes; the key embedded in the URL keeps working as Basic auth.
 3. **Private image pulls:** `docker login ghcr.io` with a classic personal access token limited to `read:packages`. This token never goes into the code repo's CI.
 4. **Homelab Renovate:** a host rule for `ghcr.io` with the same read-only token, and a package rule that automerges patch and minor versions of `librecodeinterpreter-slim` and leaves majors for review. Your existing deploy step applies the merged version.
 5. **Privileges:** start with `SYS_ADMIN` plus `apparmor:unconfined`. If nsjail can't create its namespaces in the nested LXC, fall back to `privileged: true`; that is no worse than today.

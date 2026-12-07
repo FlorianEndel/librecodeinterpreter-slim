@@ -16,6 +16,9 @@ Open questions from the implementation plan (section 5), decided on 7 Dec 2026 s
 | Q10 | Platforms | `linux/amd64` only | Halves build minutes; arm64 can be added later. |
 | Q12 | Merge style | Merge commits, not squash | Florian's rule asks for granular commits; todo files reference their hashes, which squash or rebase would change. |
 | Q11 | Renovate timezone | `Europe/Berlin` | Same offset as Vienna. |
+| Q13 | State across restarts | Memory only, no SQLite | `tests/functional/test_restart.py`: after a restart old sessions look expired, stale file refs are skipped and re-uploaded files work. Less code than a SQLite store. |
+| Q14 | LibreChat base URL | No `/v1` suffix | The API serves `/exec` etc. at the root; LibreChat appends the route to the base URL. |
+| Q15 | LibreChat integration test | `@librechat/agents`' own `execute_code` tool, no full LibreChat | A full LibreChat needs MongoDB and an LLM key in CI; the tool is the exact client code that talks to this API. |
 
 ## Manual steps for Florian
 
