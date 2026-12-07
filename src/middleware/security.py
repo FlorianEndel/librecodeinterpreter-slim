@@ -1,9 +1,7 @@
 """Consolidated security middleware for the Code Interpreter API."""
 
 # Standard library imports
-import hmac
 import time
-from datetime import datetime, timezone
 from typing import Callable
 
 # Third-party imports
@@ -63,17 +61,6 @@ class SecurityMiddleware:
                         b"style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; "
                         b"img-src 'self' data: fastapi.tiangolo.com; "
                         b"frame-src 'self';"
-                    )
-                elif path.startswith("/admin-dashboard") or path.startswith(
-                    "/api/v1/admin"
-                ):
-                    security_headers[b"content-security-policy"] = (
-                        b"default-src 'self'; "
-                        b"script-src 'self' 'unsafe-inline' 'unsafe-eval' unpkg.com cdn.jsdelivr.net; "
-                        b"style-src 'self' 'unsafe-inline' fonts.googleapis.com unpkg.com cdn.jsdelivr.net; "
-                        b"font-src 'self' fonts.gstatic.com; "
-                        b"img-src 'self' data:; "
-                        b"connect-src 'self';"
                     )
                 else:
                     security_headers[b"content-security-policy"] = b"default-src 'self'"
@@ -139,66 +126,25 @@ class SecurityMiddleware:
                 )
 
     def _should_skip_auth(self, request: Request, scope: dict) -> bool:
-        """Check if authentication should be skipped.
-
-        Returns True for:
-          1. Excluded paths (/health, /docs, /redoc, /openapi.json) or OPTIONS
-             requests — pure passthrough, no state seeding needed.
-          2. /admin-dashboard HTML/static assets — UI loads without auth, but
-             API calls from the dashboard still require the master key.
-          3. AUTH_ENABLED=false on non-admin paths — operator opted to trust
-             the network boundary. Master-key admin paths still authenticate.
-
-        For (2) and (3), seed scope["state"] with anonymous access markers so
-        downstream code that reads request.state.api_key_hash etc. doesn't
-        crash.
-        """
-        path = request.url.path
-        if path in self.excluded_paths or request.method == "OPTIONS":
+        """Skip auth for public paths, OPTIONS, and when AUTH_ENABLED=false."""
+        if request.url.path in self.excluded_paths or request.method == "OPTIONS":
             return True
-
-        is_admin_path = path.startswith("/api/v1/admin") or path.startswith(
-            "/admin-dashboard"
-        )
-
-        # Dashboard UI loads without auth (its API calls below /api/v1/admin
-        # still authenticate via master key).
-        if path.startswith("/admin-dashboard"):
-            self._grant_anonymous_access(scope)
+        if not settings.auth_enabled:
+            self._mark_authenticated(scope, "")
             return True
-
-        # Operator-controlled bypass for trusted-network deployments. Admin
-        # paths are deliberately excluded so MASTER_API_KEY remains required.
-        if not is_admin_path and not settings.auth_enabled:
-            self._grant_anonymous_access(scope)
-            return True
-
         return False
 
     @staticmethod
-    def _grant_anonymous_access(scope: dict) -> None:
-        """Seed scope state for bypassed-auth requests.
-
-        Downstream code (exec endpoint, orchestrator metrics) reads
-        request.state.api_key_hash and request.state.is_env_key. Without
-        seeding, attribute access falls back to None which works but the
-        "anonymous" sentinel keeps metrics dashboards readable.
-        """
+    def _mark_authenticated(scope: dict, api_key: str) -> None:
         scope["state"] = scope.get("state", {})
         scope["state"]["authenticated"] = True
-        scope["state"]["api_key"] = ""
-        scope["state"]["api_key_hash"] = "anonymous"
-        scope["state"]["is_env_key"] = False
+        scope["state"]["api_key"] = api_key
 
     async def _authenticate_request(self, request: Request, scope: dict):
-        """Handle API key authentication with rate limiting."""
-        # Extract API key using shared utility
+        """Check the API key; throttle clients with repeated failures."""
         api_key = extract_api_key(request)
-
-        # Get authentication service
         auth_service = await get_auth_service()
 
-        # Check IP-based rate limiting for auth failures
         client_ip = get_client_ip(request)
         if not await auth_service.check_rate_limit(client_ip):
             raise HTTPException(
@@ -206,70 +152,11 @@ class SecurityMiddleware:
                 detail="Too many authentication failures. Please try again later.",
             )
 
-        # For admin endpoints, accept the master API key directly
-        path = request.url.path
-        is_admin_path = path.startswith("/api/v1/admin") or path.startswith(
-            "/admin-dashboard"
-        )
-        if is_admin_path and api_key and settings.master_api_key:
-            if hmac.compare_digest(api_key, settings.master_api_key):
-                scope["state"] = scope.get("state", {})
-                scope["state"]["authenticated"] = True
-                scope["state"]["api_key"] = api_key
-                scope["state"]["api_key_hash"] = "master"
-                scope["state"]["is_env_key"] = True
-                return
+        if not await auth_service.validate_api_key(api_key):
+            await auth_service.record_failure(client_ip, request.url.path)
+            raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
-        # Validate API key with full details
-        result = await auth_service.validate_api_key_full(api_key)
-
-        if not result.is_valid:
-            raise HTTPException(
-                status_code=401,
-                detail=result.error_message or "Invalid or missing API key",
-            )
-
-        # Check for rate limit exceeded
-        if result.rate_limit_exceeded:
-            exceeded = result.exceeded_limit
-            headers = {}
-            if exceeded:
-                headers = {
-                    "X-RateLimit-Limit": str(exceeded.limit or 0),
-                    "X-RateLimit-Remaining": str(0),
-                    "X-RateLimit-Reset": exceeded.resets_at.isoformat(),
-                    "X-RateLimit-Period": exceeded.period,
-                    "Retry-After": str(
-                        max(
-                            int(
-                                (
-                                    exceeded.resets_at - datetime.now(timezone.utc)
-                                ).total_seconds()
-                            ),
-                            60,
-                        )
-                    ),
-                }
-            raise HTTPException(
-                status_code=429,
-                detail=f"Rate limit exceeded for {exceeded.period if exceeded else 'period'}. "
-                f"Limit: {exceeded.limit if exceeded else 0}, "
-                f"Used: {exceeded.used if exceeded else 0}",
-                headers=headers,
-            )
-
-        # Add authenticated state with key info for metrics tracking
-        scope["state"] = scope.get("state", {})
-        scope["state"]["authenticated"] = True
-        scope["state"]["api_key"] = api_key
-        scope["state"]["api_key_hash"] = result.key_hash
-        scope["state"]["is_env_key"] = result.is_env_key
-
-        # Record usage for all keys (both managed and env keys)
-        if result.key_hash:
-            await auth_service.record_usage(
-                result.key_hash, is_env_key=result.is_env_key
-            )
+        self._mark_authenticated(scope, api_key or "")
 
 
 class RequestLoggingMiddleware:

@@ -29,7 +29,7 @@ def client():
 @pytest.fixture
 def auth_headers():
     """Provide authentication headers for tests."""
-    return {"x-api-key": "test-api-key-for-testing-12345"}
+    return {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
 
 @pytest.fixture
@@ -571,7 +571,7 @@ class TestLibreChatAuthentication:
         mock_execute.return_value = ExecResponse(
             session_id="auth-test", stdout="ok\n", stderr="", files=[]
         )
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         response = client.post(
             "/exec", json={"code": "print('ok')", "lang": "py"}, headers=headers
@@ -1150,7 +1150,7 @@ class TestLibreChatFullHeaders:
         )
 
         headers = {
-            "X-API-Key": "test-api-key-for-testing-12345",
+            "X-API-Key": "test-api-key-for-testing-0123456789abcdef",
             "User-Agent": "LibreChat/1.0",
             "Content-Type": "application/json",
         }
@@ -1193,7 +1193,7 @@ class TestLibreChatFullHeaders:
 
         try:
             headers = {
-                "X-API-Key": "test-api-key-for-testing-12345",
+                "X-API-Key": "test-api-key-for-testing-0123456789abcdef",
                 "User-Agent": "LibreChat/1.0",
                 "User-Id": "user_header_test",
             }
@@ -1234,7 +1234,7 @@ class TestLibreChatFullHeaders:
 
         try:
             headers = {
-                "X-API-Key": "test-api-key-for-testing-12345",
+                "X-API-Key": "test-api-key-for-testing-0123456789abcdef",
                 "User-Agent": "LibreChat/1.0",
             }
 

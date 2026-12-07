@@ -53,10 +53,10 @@ class TestAPIKeyAuthentication:
 
     def test_valid_api_key_x_api_key_header(self, client, mock_services):
         """Test authentication with valid API key in x-api-key header."""
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         with patch("src.services.auth.settings") as mock_settings:
-            mock_settings.api_key = "test-api-key-for-testing-12345"
+            mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
 
             response = client.get("/sessions", headers=headers)
 
@@ -65,7 +65,7 @@ class TestAPIKeyAuthentication:
 
     def test_authorization_bearer_rejected(self, client, mock_services):
         """Test that Authorization Bearer header is not accepted."""
-        headers = {"Authorization": "Bearer test-api-key-for-testing-12345"}
+        headers = {"Authorization": "Bearer test-api-key-for-testing-0123456789abcdef"}
 
         response = client.get("/sessions", headers=headers)
 
@@ -74,7 +74,7 @@ class TestAPIKeyAuthentication:
 
     def test_authorization_apikey_rejected(self, client, mock_services):
         """Test that Authorization ApiKey header is not accepted."""
-        headers = {"Authorization": "ApiKey test-api-key-for-testing-12345"}
+        headers = {"Authorization": "ApiKey test-api-key-for-testing-0123456789abcdef"}
 
         response = client.get("/sessions", headers=headers)
 
@@ -86,7 +86,7 @@ class TestAPIKeyAuthentication:
         headers = {"x-api-key": "invalid-key"}
 
         with patch("src.services.auth.settings") as mock_settings:
-            mock_settings.api_key = "test-api-key-for-testing-12345"
+            mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
 
             response = client.get("/sessions", headers=headers)
 
@@ -130,8 +130,8 @@ class TestAPIKeyAuthentication:
     @patch("src.services.auth.settings")
     def test_complete_exec_flow_with_auth(self, mock_settings, client, mock_services):
         """Test complete execution flow with authentication."""
-        mock_settings.api_key = "test-api-key-for-testing-12345"
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         # Mock successful execution
         from src.models import CodeExecution, ExecutionStatus
@@ -186,10 +186,10 @@ class TestAPIKeyAuthentication:
         """Test file upload flow with authentication."""
         from unittest.mock import MagicMock
 
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         with patch("src.services.auth.settings") as mock_settings:
-            mock_settings.api_key = "test-api-key-for-testing-12345"
+            mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
 
             # Mock file upload
             mock_services["file"].store_uploaded_file.return_value = "file-123"
@@ -259,8 +259,8 @@ class TestAuthenticationEdgeCases:
     def test_auth_with_whitespace_in_key(self, client, mock_services):
         """Test authentication with whitespace in API key."""
         # Test leading/trailing whitespace
-        key_with_whitespace = "  test-api-key-for-testing-12345  "
-        clean_key = "test-api-key-for-testing-12345"
+        key_with_whitespace = "  test-api-key-for-testing-0123456789abcdef  "
+        clean_key = "test-api-key-for-testing-0123456789abcdef"
 
         with patch("src.services.auth.settings") as mock_settings:
             mock_settings.api_key = clean_key
@@ -274,10 +274,10 @@ class TestAuthenticationEdgeCases:
     def test_multiple_auth_headers_only_x_api_key_used(self, client, mock_services):
         """Test that only x-api-key header is used, Authorization header is ignored."""
         with patch("src.services.auth.settings") as mock_settings:
-            mock_settings.api_key = "test-api-key-for-testing-12345"
+            mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
 
             headers = {
-                "x-api-key": "test-api-key-for-testing-12345",
+                "x-api-key": "test-api-key-for-testing-0123456789abcdef",
                 "Authorization": "Bearer different-key",
             }
 
@@ -307,8 +307,8 @@ class TestAuthenticationPerformance:
     @patch("src.services.auth.settings")
     def test_auth_response_time(self, mock_settings, client, mock_services):
         """Test that authentication doesn't add excessive latency."""
-        mock_settings.api_key = "test-api-key-for-testing-12345"
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         start_time = time.time()
         response = client.get("/sessions", headers=headers)
@@ -327,8 +327,8 @@ class TestAuthenticationPerformance:
         # For now, just verify that multiple sequential requests work
 
         with patch("src.services.auth.settings") as mock_settings:
-            mock_settings.api_key = "test-api-key-for-testing-12345"
-            headers = {"x-api-key": "test-api-key-for-testing-12345"}
+            mock_settings.api_key = "test-api-key-for-testing-0123456789abcdef"
+            headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
             responses = []
             for i in range(10):

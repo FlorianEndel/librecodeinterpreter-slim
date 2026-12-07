@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from src.main import app
 
-VALID_KEY = "test-api-key-for-testing-12345"
+VALID_KEY = "test-api-key-for-testing-0123456789abcdef"
 
 
 def _basic_header(token_pair: str) -> str:

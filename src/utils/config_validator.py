@@ -50,18 +50,12 @@ class ConfigValidator:
 
     def _validate_api_config(self):
         """Validate API configuration."""
-        # Check API key strength
-        if len(settings.api_key) < 16:
-            self.errors.append("API key must be at least 16 characters long")
-
-        if settings.api_key == "test-api-key":
-            self.warnings.append("Using default API key - change this in production")
-
-        # Validate additional API keys
-        if settings.api_keys:
-            for key in settings.api_keys:
-                if len(key) < 16:
-                    self.errors.append(f"Additional API key too short: {key[:8]}...")
+        if not settings.auth_enabled:
+            return
+        if not settings.api_key:
+            self.errors.append("API_KEY is required (or set AUTH_ENABLED=false)")
+        elif len(settings.api_key) < 32:
+            self.errors.append("API_KEY must be at least 32 characters long")
 
     def _validate_security_config(self):
         """Validate security configuration."""

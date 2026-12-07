@@ -10,12 +10,21 @@ import redis.asyncio as redis
 # Set test environment before importing config
 # These match the docker-compose infrastructure settings
 # Use setdefault to allow environment variables to override defaults
-os.environ.setdefault("API_KEY", "test-api-key-for-testing-12345")
+os.environ.setdefault("API_KEY", "test-api-key-for-testing-0123456789abcdef")
 os.environ.setdefault("FILE_STORAGE_PATH", tempfile.mkdtemp(prefix="lci-test-files-"))
 
 from src.services.session import SessionService
 from src.services.execution import CodeExecutionService
 from src.services.file import FileService
+from src.services import auth as auth_module
+
+
+@pytest.fixture(autouse=True)
+def fresh_auth_service(monkeypatch):
+    """Give every test its own failure counter so 401 tests don't trip the 429."""
+    monkeypatch.setattr(
+        auth_module, "_auth_service", auth_module.AuthenticationService(None)
+    )
 
 
 @pytest.fixture
@@ -137,7 +146,7 @@ def client():
 @pytest.fixture
 def auth_headers():
     """Provide authentication headers for integration tests."""
-    return {"x-api-key": "test-api-key-for-testing-12345"}
+    return {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
 
 def pytest_collection_modifyitems(config, items):

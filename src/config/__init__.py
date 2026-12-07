@@ -17,7 +17,6 @@ Usage:
     settings.max_execution_time
 """
 
-import secrets
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
@@ -74,27 +73,13 @@ class Settings(BaseSettings):
     ssl_key_file: str = Field(default="/app/ssl/privkey.pem")
     ssl_ca_certs: Optional[str] = Field(default=None)
 
-    # Authentication Configuration
-    api_key: str = Field(
-        default_factory=lambda: secrets.token_urlsafe(24),
-        min_length=16,
-    )
-    api_keys: Optional[str] = Field(default=None)
-
-    # API Key Management Configuration
-    master_api_key: Optional[str] = Field(
-        default=None,
-        description="Master API key for admin operations (CLI key management)",
-    )
-    rate_limit_enabled: bool = Field(
-        default=True, description="Enable per-key rate limiting for Redis-managed keys"
-    )
+    # Authentication: one key, required unless AUTH_ENABLED=false
+    api_key: Optional[str] = Field(default=None, repr=False)
     auth_enabled: bool = Field(
         default=True,
         description=(
             "Require x-api-key (or equivalent Basic auth) on user endpoints. "
-            "Set false when running behind a trusted network boundary. "
-            "Admin endpoints always require MASTER_API_KEY regardless."
+            "Set false only behind a trusted network boundary."
         ),
     )
 
@@ -367,25 +352,6 @@ class Settings(BaseSettings):
     # VALIDATORS (preserved from original)
     # ========================================================================
 
-    @validator("api_key")
-    def warn_auto_generated_api_key(cls, v):
-        """Log a warning if API_KEY was not explicitly set."""
-        import os
-
-        if not os.environ.get("API_KEY"):
-            _config_logger = structlog.get_logger("config")
-            _config_logger.warning(
-                "API_KEY not set in environment; using auto-generated key. "
-                "Set API_KEY explicitly for production use.",
-                auto_generated_key=v,
-            )
-        return v
-
-    @validator("api_keys")
-    def parse_api_keys(cls, v):
-        """Parse comma-separated API keys into a list."""
-        return [key.strip() for key in v.split(",") if key.strip()] if v else None
-
     # ========================================================================
     # GROUPED CONFIG ACCESS (new)
     # ========================================================================
@@ -423,7 +389,6 @@ class Settings(BaseSettings):
         """Access security configuration group."""
         return SecurityConfig(
             api_key=self.api_key,
-            api_keys=self.api_keys if isinstance(self.api_keys, str) else None,
             auth_enabled=self.auth_enabled,
             enable_network_isolation=self.enable_network_isolation,
             enable_filesystem_isolation=self.enable_filesystem_isolation,
@@ -477,10 +442,6 @@ class Settings(BaseSettings):
         if not self.https_enabled:
             return True
         return Path(self.ssl_cert_file).exists() and Path(self.ssl_key_file).exists()
-
-    def get_valid_api_keys(self) -> List[str]:
-        """Get all valid API keys including the primary key."""
-        return self.security.get_valid_api_keys()
 
     def get_session_ttl_minutes(self) -> int:
         """Get session TTL in minutes for backward compatibility."""

@@ -20,7 +20,7 @@ class TestSecurityIntegration:
     @pytest.fixture
     def valid_headers(self):
         """Valid API key headers for testing."""
-        return {"x-api-key": "test-api-key-for-testing-12345"}
+        return {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
     def test_health_endpoint_no_auth(self, client):
         """Test that health endpoint doesn't require authentication."""
@@ -51,7 +51,7 @@ class TestSecurityIntegration:
 
     def test_protected_endpoint_valid_auth(self, client, valid_headers):
         """Test protected endpoint with valid API key."""
-        # Use the test API key from conftest (test-api-key-for-testing-12345)
+        # Use the test API key from conftest (test-api-key-for-testing-0123456789abcdef)
         response = client.get("/sessions", headers=valid_headers)
         # Should not be 401 (auth failure)
         assert response.status_code != 401
@@ -83,7 +83,7 @@ class TestSecurityIntegration:
 
     def test_authorization_header_not_accepted(self, client):
         """Test that Authorization header is not accepted for authentication."""
-        headers = {"Authorization": "Bearer test-api-key-for-testing-12345"}
+        headers = {"Authorization": "Bearer test-api-key-for-testing-0123456789abcdef"}
         response = client.get("/sessions", headers=headers)
         # Only x-api-key header is accepted
         assert response.status_code == 401
@@ -112,7 +112,7 @@ class TestSecurityIntegration:
 
     def test_only_x_api_key_accepted(self, client):
         """Test that only x-api-key header is accepted for authentication."""
-        test_key = "test-api-key-for-testing-12345"
+        test_key = "test-api-key-for-testing-0123456789abcdef"
 
         # Test x-api-key header - should work
         response1 = client.get("/sessions", headers={"x-api-key": test_key})
@@ -128,7 +128,7 @@ class TestSecurityIntegration:
 
     def test_case_insensitive_headers(self, client):
         """Test that header names are case insensitive."""
-        test_key = "test-api-key-for-testing-12345"
+        test_key = "test-api-key-for-testing-0123456789abcdef"
 
         # Test different case variations
         headers_variations = [
@@ -194,7 +194,7 @@ class TestSecurityValidationIntegration:
     @pytest.mark.skip(reason="httpx test client doesn't support null bytes in URLs")
     def test_null_byte_injection(self, client):
         """Test protection against null byte injection."""
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
         # Try null byte in path
         response = client.get("/sessions/test\x00", headers=headers)

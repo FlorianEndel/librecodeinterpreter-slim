@@ -29,7 +29,7 @@ def client():
 @pytest.fixture
 def auth_headers():
     """Provide authentication headers for tests."""
-    return {"x-api-key": "test-api-key-for-testing-12345"}
+    return {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
 
 
 @pytest.fixture
@@ -540,7 +540,7 @@ class TestAuthenticationMethods:
 
     def test_x_api_key_header(self, client):
         """Test x-api-key header authentication."""
-        headers = {"x-api-key": "test-api-key-for-testing-12345"}
+        headers = {"x-api-key": "test-api-key-for-testing-0123456789abcdef"}
         response = client.post(
             "/exec", json={"code": "print('test')", "lang": "py"}, headers=headers
         )
@@ -549,7 +549,7 @@ class TestAuthenticationMethods:
 
     def test_authorization_bearer_rejected(self, client):
         """Test Authorization Bearer header is not accepted for authentication."""
-        headers = {"Authorization": "Bearer test-api-key-for-testing-12345"}
+        headers = {"Authorization": "Bearer test-api-key-for-testing-0123456789abcdef"}
         response = client.post(
             "/exec", json={"code": "print('test')", "lang": "py"}, headers=headers
         )
@@ -558,7 +558,7 @@ class TestAuthenticationMethods:
 
     def test_authorization_apikey_rejected(self, client):
         """Test Authorization ApiKey header is not accepted for authentication."""
-        headers = {"Authorization": "ApiKey test-api-key-for-testing-12345"}
+        headers = {"Authorization": "ApiKey test-api-key-for-testing-0123456789abcdef"}
         response = client.post(
             "/exec", json={"code": "print('test')", "lang": "py"}, headers=headers
         )
