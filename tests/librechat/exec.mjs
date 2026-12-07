@@ -1,18 +1,33 @@
 // Drives the running API with LibreChat's own execute_code tool
 // (@librechat/agents), the way an agent run would: upload a CSV, chart it
 // and write an .xlsx, download the .xlsx, then read it in a follow-up call.
-// Configured like LibreChat: base URL from LIBRECHAT_CODE_BASEURL, the key
-// as the X-API-Key header (LIBRECHAT_CODE_API_KEY in LibreChat's .env).
+// Configured like LibreChat: base URL from LIBRECHAT_CODE_BASEURL, and
+// either the key as X-API-Key or, with JWT_PRIVATE_KEY set, a Bearer JWT
+// signed the way LibreChat's JWT mode does (packages/api/src/auth/codeapi.ts).
 // Usage: API_BASE=http://127.0.0.1:8000 API_KEY=... node exec.mjs
+//        API_BASE=... JWT_PRIVATE_KEY="$(cat ed25519.pem)" node exec.mjs
 import assert from "node:assert/strict";
+import { createPrivateKey, randomUUID, sign } from "node:crypto";
 import { createCodeExecutionTool } from "@librechat/agents";
 
 const base = (process.env.API_BASE ?? "http://127.0.0.1:8000").replace(/\/$/, "");
-const key = process.env.API_KEY;
-assert.ok(key, "API_KEY is required");
-const auth = { "x-api-key": key };
+const { API_KEY: key, JWT_PRIVATE_KEY: pem } = process.env;
+assert.ok(key || pem, "API_KEY or JWT_PRIVATE_KEY is required");
+
+function mintJwt() {
+  const b64 = (v) =>
+    (Buffer.isBuffer(v) ? v : Buffer.from(JSON.stringify(v))).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: "librechat", aud: "codeapi", sub: "check", jti: randomUUID() };
+  Object.assign(claims, { iat: now, nbf: now, exp: now + 300 });
+  const input = `${b64({ alg: "EdDSA", typ: "JWT" })}.${b64(claims)}`;
+  return `${input}.${b64(sign(null, Buffer.from(input), createPrivateKey(pem)))}`;
+}
+
+const auth = pem ? { Authorization: `Bearer ${mintJwt()}` } : { "X-API-Key": key };
+console.log(`auth: ${pem ? "JWT" : "API key"}`);
 process.env.LIBRECHAT_CODE_BASEURL = base;
-const tool = createCodeExecutionTool({ authHeaders: { "X-API-Key": key } });
+const tool = createCodeExecutionTool({ authHeaders: auth });
 
 let callId = 0;
 async function run(code, { lang = "py", session_id, files } = {}) {

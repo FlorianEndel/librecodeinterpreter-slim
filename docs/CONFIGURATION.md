@@ -1,15 +1,22 @@
 # Configuration
 
-Settings come from environment variables or `.env`. Only `API_KEY` is required.
+Settings come from environment variables or `.env`. `API_KEY` or `JWT_PUBLIC_KEY` (or both) is required.
 
 ## Authentication
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `API_KEY` | none | Required, at least 32 characters (`openssl rand -hex 32`). Startup fails without it. Never logged. |
-| `AUTH_ENABLED` | `true` | `false` skips the key check. Only behind a network nobody else can reach. |
+| `API_KEY` | none | At least 32 characters (`openssl rand -hex 32`). Never logged. |
+| `JWT_PUBLIC_KEY` | none | PEM public key matching LibreChat's `CODEAPI_JWT_PRIVATE_KEY` (Ed25519 or RSA). Newlines may be written as `\n`. |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | `librechat` / `codeapi` | Must match LibreChat's `CODEAPI_JWT_ISSUER` / `CODEAPI_JWT_AUDIENCE`. |
+| `AUTH_ENABLED` | `true` | `false` skips all checks. Only behind a network nobody else can reach. |
 
-Clients send the key as `x-api-key: <key>` (current LibreChat, from `LIBRECHAT_CODE_API_KEY`) or as Basic auth with the key as user name (older LibreChat with the key in `LIBRECHAT_CODE_BASEURL`). After 10 failed attempts within an hour a client address gets `429`.
+Startup fails unless `API_KEY` or `JWT_PUBLIC_KEY` is set. A request is let in with either:
+
+- the key as `x-api-key: <key>`, or as Basic auth with the key as user name;
+- `Authorization: Bearer <jwt>`, the short-lived token LibreChat signs in JWT mode (EdDSA or RS256; signature, `exp`, `iss` and `aud` are checked).
+
+LibreChat 0.8.8 and later send `LIBRECHAT_CODE_API_KEY` only on file uploads, not when running code, so use JWT mode with them (see [DEPLOYMENT](DEPLOYMENT.md#librechat)). After 10 failed attempts within an hour a client address gets `429`.
 
 ## Limits
 

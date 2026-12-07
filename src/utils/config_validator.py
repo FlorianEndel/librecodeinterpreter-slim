@@ -52,10 +52,19 @@ class ConfigValidator:
         """Validate API configuration."""
         if not settings.auth_enabled:
             return
-        if not settings.api_key:
-            self.errors.append("API_KEY is required (or set AUTH_ENABLED=false)")
-        elif len(settings.api_key) < 32:
+        if not settings.api_key and not settings.jwt_public_key:
+            self.errors.append(
+                "API_KEY or JWT_PUBLIC_KEY is required (or set AUTH_ENABLED=false)"
+            )
+        if settings.api_key and len(settings.api_key) < 32:
             self.errors.append("API_KEY must be at least 32 characters long")
+        if settings.jwt_public_key:
+            from ..services.auth import load_jwt_public_key
+
+            try:
+                load_jwt_public_key(settings.jwt_public_key)
+            except ValueError as e:
+                self.errors.append(f"JWT_PUBLIC_KEY: {e}")
 
     def _validate_security_config(self):
         """Validate security configuration."""

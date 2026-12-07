@@ -66,6 +66,11 @@ class Settings(BaseSettings):
 
     # Authentication: one key, required unless AUTH_ENABLED=false
     api_key: Optional[str] = Field(default=None, repr=False)
+    # LibreChat JWT mode (CODEAPI_AUTH_PROVIDER=librechat-jwt): PEM public key
+    # matching LibreChat's CODEAPI_JWT_PRIVATE_KEY; "\n" escapes are allowed.
+    jwt_public_key: Optional[str] = Field(default=None, repr=False)
+    jwt_issuer: str = Field(default="librechat")
+    jwt_audience: str = Field(default="codeapi")
     auth_enabled: bool = Field(
         default=True,
         description=(

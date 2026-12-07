@@ -1,13 +1,17 @@
-"""Single API key authentication.
+"""Authentication for the single client, LibreChat.
 
-The fork serves one user (LibreChat), so there is exactly one key: API_KEY.
-Keys are compared in constant time and never logged.
+Two ways in: the API_KEY (compared in constant time, never logged), or a
+short-lived JWT that LibreChat signs in its JWT mode
+(CODEAPI_AUTH_PROVIDER=librechat-jwt), checked against JWT_PUBLIC_KEY.
 """
 
 import hmac
+from functools import lru_cache
 from typing import Optional
 
+import jwt
 import structlog
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from ..config import settings
 from ..core.pool import redis_pool
@@ -15,6 +19,16 @@ from ..core.pool import redis_pool
 logger = structlog.get_logger(__name__)
 
 MAX_FAILURES_PER_HOUR = 10
+JWT_ALGORITHMS = ["EdDSA", "RS256"]  # what LibreChat can sign with
+
+
+@lru_cache(maxsize=1)
+def load_jwt_public_key(pem: str):
+    """Parse a PEM public key; accepts literal "\\n" escapes from .env files."""
+    try:
+        return load_pem_public_key(pem.replace("\\n", "\n").strip().encode())
+    except Exception:
+        raise ValueError("not a valid PEM public key") from None
 
 
 class AuthenticationService:
@@ -28,6 +42,23 @@ class AuthenticationService:
         if not api_key or not expected:
             return False
         return hmac.compare_digest(api_key.encode(), expected.encode())
+
+    def validate_jwt(self, token: Optional[str]) -> bool:
+        if not token or not settings.jwt_public_key:
+            return False
+        try:
+            jwt.decode(
+                token,
+                load_jwt_public_key(settings.jwt_public_key),
+                algorithms=JWT_ALGORITHMS,
+                audience=settings.jwt_audience,
+                issuer=settings.jwt_issuer,
+                options={"require": ["exp", "iss", "aud", "sub"]},
+            )
+        except (jwt.PyJWTError, ValueError) as e:
+            logger.warning("JWT rejected", reason=type(e).__name__)
+            return False
+        return True
 
     async def record_failure(self, client_ip: str, endpoint: str) -> None:
         logger.warning("Authentication failed", client_ip=client_ip, endpoint=endpoint)

@@ -19,14 +19,31 @@ What the compose file sets and why:
 
 ## LibreChat
 
-Put both on one internal network (`docker network create --internal librechat-code`) and set in LibreChat's `.env`:
+Put both on one internal network (`docker network create --internal librechat-code`).
+
+LibreChat 0.8.8 and later authenticate code runs only with a JWT they sign themselves. Create a key pair once:
+
+```bash
+openssl genpkey -algorithm ed25519 -out codeapi.pem                 # private, LibreChat only
+openssl pkey -in codeapi.pem -pubout | awk '{printf "%s\\n", $0}'  # public, one line
+```
+
+LibreChat's `.env`:
 
 ```
 LIBRECHAT_CODE_BASEURL=http://code-interpreter:8000
-LIBRECHAT_CODE_API_KEY=<API_KEY>
+CODEAPI_JWT_ENABLED=true
+CODEAPI_JWT_PRIVATE_KEY_BASE64=<base64 -w0 codeapi.pem>
 ```
 
-LibreChat sends the key as `X-API-Key`. Older versions that put the key into the URL (`http://<key>@host`, sent as Basic auth) still work.
+This service's `.env` (quoted, so the `\n` escapes stay as they are):
+
+```
+JWT_PUBLIC_KEY='-----BEGIN PUBLIC KEY-----\nMCow...\n-----END PUBLIC KEY-----\n'
+API_KEY=<optional, for curl and older clients>
+```
+
+Older LibreChat versions send `LIBRECHAT_CODE_API_KEY=<API_KEY>` as `X-API-Key`, or as Basic auth when the key is in the URL; both still work.
 
 ## Restarts
 

@@ -10,7 +10,7 @@ from fastapi import Request, HTTPException
 # Local application imports
 from ..config import settings
 from ..services.auth import get_auth_service
-from ..utils.request_helpers import extract_api_key
+from ..utils.request_helpers import extract_api_key, extract_bearer_token
 
 logger = structlog.get_logger(__name__)
 
@@ -31,23 +31,23 @@ async def verify_api_key(
     if hasattr(request.state, "authenticated") and request.state.authenticated:
         return getattr(request.state, "api_key", "")
 
-    # Extract API key using shared utility
     api_key = extract_api_key(request)
-
-    if not api_key:
+    token = extract_bearer_token(request)
+    if not api_key and not token:
         logger.warning("No API key provided in request")
         raise HTTPException(
             status_code=401,
             detail="API key required. Provide it in the x-api-key header.",
         )
 
-    # Validate API key
     auth_service = await get_auth_service()
-    if not await auth_service.validate_api_key(api_key):
-        logger.warning("Invalid API key provided")
+    if not (
+        await auth_service.validate_api_key(api_key) or auth_service.validate_jwt(token)
+    ):
+        logger.warning("Invalid API key or token provided")
         raise HTTPException(status_code=401, detail="Invalid API key")
 
-    return api_key
+    return api_key or ""
 
 
 async def verify_api_key_optional(

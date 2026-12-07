@@ -5,7 +5,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.utils.request_helpers import extract_api_key, get_client_ip
+from src.utils.request_helpers import (
+    extract_api_key,
+    extract_bearer_token,
+    get_client_ip,
+)
 
 
 def _make_request(headers: dict) -> MagicMock:
@@ -99,6 +103,21 @@ class TestExtractApiKey:
     def test_basic_auth_unicode_in_key_decodes(self):
         request = _make_request({"authorization": _basic("kéy:")})
         assert extract_api_key(request) == "kéy"
+
+
+@pytest.mark.parametrize(
+    "header,token",
+    [
+        ("Bearer a.b.c", "a.b.c"),
+        ("bearer a.b.c", "a.b.c"),
+        ("Bearer ", None),
+        (_basic("key:"), None),
+        (None, None),
+    ],
+)
+def test_extract_bearer_token(header, token):
+    request = _make_request({"authorization": header} if header else {})
+    assert extract_bearer_token(request) == token
 
 
 class TestGetClientIp:

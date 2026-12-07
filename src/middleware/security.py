@@ -12,7 +12,11 @@ from fastapi.responses import JSONResponse
 # Local application imports
 from ..config import settings
 from ..services.auth import get_auth_service
-from ..utils.request_helpers import extract_api_key, get_client_ip
+from ..utils.request_helpers import (
+    extract_api_key,
+    extract_bearer_token,
+    get_client_ip,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -141,7 +145,7 @@ class SecurityMiddleware:
         scope["state"]["api_key"] = api_key
 
     async def _authenticate_request(self, request: Request, scope: dict):
-        """Check the API key; throttle clients with repeated failures."""
+        """Check the API key or JWT; throttle clients with repeated failures."""
         api_key = extract_api_key(request)
         auth_service = await get_auth_service()
 
@@ -152,9 +156,14 @@ class SecurityMiddleware:
                 detail="Too many authentication failures. Please try again later.",
             )
 
-        if not await auth_service.validate_api_key(api_key):
+        if not (
+            await auth_service.validate_api_key(api_key)
+            or auth_service.validate_jwt(extract_bearer_token(request))
+        ):
             await auth_service.record_failure(client_ip, request.url.path)
-            raise HTTPException(status_code=401, detail="Invalid or missing API key")
+            raise HTTPException(
+                status_code=401, detail="Invalid or missing API key or token"
+            )
 
         self._mark_authenticated(scope, api_key or "")
 
