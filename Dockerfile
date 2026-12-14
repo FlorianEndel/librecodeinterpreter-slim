@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # Slim single-container image: Python + bash sandboxes under nsjail.
 #   nsjail-build  compiles nsjail; only the binary leaves this stage
 #   venv          builds /opt/venv (API) and /opt/sandbox-venv (sandbox code)

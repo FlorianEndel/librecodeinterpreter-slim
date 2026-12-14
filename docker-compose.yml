@@ -2,7 +2,7 @@
 # only needs to be reachable by LibreChat. See docs/DEPLOYMENT.md.
 services:
   code-interpreter:
-    image: ${IMAGE:-ghcr.io/florianendel/librecodeinterpreter-slim:latest}
+    image: ${IMAGE:-ghcr.io/florianendel/librecodeinterpreter-slim:latest@sha256:41ada2179d6c0fe562d6ec305130219b8df093ca1063914fb5d1cd4ade06ab7f}
     restart: unless-stopped
     init: true                  # reaps nsjail/python children
     env_file: .env              # API_KEY=... (32+ characters)
