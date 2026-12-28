@@ -1,7 +1,7 @@
 # API runtime dependencies (installed into /opt/venv).
 # Test and lint tools live in requirements-dev.txt.
 fastapi==0.165.2
-uvicorn==0.55.0
+uvicorn==0.58.0
 uvloop==0.23.0
 httptools==0.9.0
 pydantic==2.14.4
@@ -14,6 +14,6 @@ Unidecode==1.4.0
 PyJWT==2.15.1
 cryptography==51.0.1
 python-dotenv==1.2.4
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
 redis==8.2.0
 fakeredis==2.41.0

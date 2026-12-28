@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Slim single-container image: Python + bash sandboxes under nsjail.
 #   nsjail-build  compiles nsjail; only the binary leaves this stage
 #   venv          builds /opt/venv (API) and /opt/sandbox-venv (sandbox code)
@@ -8,7 +8,7 @@ ARG PYTHON_IMAGE=python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad4976848003
 
 # ---------------------------------------------------------------- nsjail
 FROM ${PYTHON_IMAGE} AS nsjail-build
-ARG NSJAIL_REF=b7ff9f30188a7845d41366e1e3b3929f464ac443
+ARG NSJAIL_REF=d86985bdfbf28669d56418ca09d99d994df70885
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential pkg-config git ca-certificates flex bison \
         protobuf-compiler libprotobuf-dev libnl-route-3-dev \
