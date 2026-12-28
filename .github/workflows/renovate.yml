@@ -1,10 +1,12 @@
 name: Renovate
 
 # Self-hosted Renovate for this repo only; settings live in renovate.json.
-# Runs hourly in the Monday-morning window (PRs, then automerge once CI is
-# green) and on demand. Needs the RENOVATE_TOKEN secret: a fine-grained PAT
-# for this repo with Contents, Pull requests, Issues and Workflows read/write
-# (PRs opened with GITHUB_TOKEN would not trigger CI).
+# The cron below is the only schedule: GitHub often starts these runs hours
+# late, so renovate.json must not limit the time of day. Also runs on demand.
+# Needs the RENOVATE_TOKEN secret: a fine-grained PAT for this repo with
+# Commit statuses, Contents, Pull requests, Issues and Workflows read/write
+# (PRs opened with GITHUB_TOKEN would not trigger CI). Without Commit statuses
+# Renovate aborts after its first branch push, yet the job stays green.
 on:
   schedule:
     - cron: "17 2-5 * * 1"
