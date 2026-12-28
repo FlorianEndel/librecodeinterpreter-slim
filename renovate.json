@@ -8,7 +8,6 @@
     ":semanticCommits"
   ],
   "timezone": "Europe/Berlin",
-  "schedule": ["before 6am on monday"],
   "minimumReleaseAge": "3 days",
   "automerge": true,
   "automergeType": "pr",
@@ -37,6 +36,11 @@
       "matchPackageNames": ["fastapi", "pydantic", "pydantic-settings", "uvicorn"],
       "matchUpdateTypes": ["major"],
       "automerge": false
+    },
+    {
+      "description": "docker-compose.yml uses this repo's own image; pinning it would open an update PR after every release",
+      "matchPackageNames": ["ghcr.io/florianendel/librecodeinterpreter-slim"],
+      "enabled": false
     }
   ],
   "customManagers": [
