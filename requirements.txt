@@ -15,5 +15,5 @@ PyJWT==2.15.1
 cryptography==51.0.1
 python-dotenv==1.2.4
 python-dateutil==4.0.0
-redis==8.2.0
+redis==8.2.1
 fakeredis==2.41.0
