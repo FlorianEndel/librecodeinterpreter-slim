@@ -9,6 +9,7 @@
   ],
   "timezone": "Europe/Berlin",
   "minimumReleaseAge": "3 days",
+  "prHourlyLimit": 0,
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,
